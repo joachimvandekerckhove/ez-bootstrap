@@ -324,3 +324,17 @@ TSWLatexianTemp*
 # option is specified. Footnotes are the stored in a file with suffix Notes.bib.
 # Uncomment the next line to have this generated file ignored.
 #*Notes.bib
+
+# C build products (rebuild with make)
+*.o
+src/ezddm/ezb_single
+src/ezddm/ezb_design_matrix
+src/ezddm/test_ezb
+src/ezddm/ezb_crossmodel
+src/ezddm/ezb_robust
+src/ezcdm/ezcdm_single
+src/ezcdm/ezcdm_design_matrix
+src/ezcdm/test_ezcdm
+src/ezcdm/ezcdm_crossmodel
+src/ezcdm/ezcdm_robust
+src/ezcdm/ezcdm_stress
