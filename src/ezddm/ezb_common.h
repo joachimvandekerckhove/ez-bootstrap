@@ -40,17 +40,62 @@ typedef struct {
     int n_samples;
 } BootstrapResults;
 
+/* One simulated diffusion trial: 1 = upper boundary, 0 = lower. */
+typedef struct {
+    int choice;
+    double reaction_time;
+} DDMTrial;
+
+typedef struct {
+    double dt;
+    double max_time;
+    double sigma;
+} DDMSimulationConfig;
+
+/* Decision-time moments used by the covariance-aware bootstrap. */
+typedef struct {
+    double mu2;
+    double mu3;
+    double mu4;
+} EZDecisionMoments;
+
+/* Sampling covariance of (mean RT, RT variance). */
+typedef struct {
+    double var_mean_rt;
+    double cov_mean_rt_var_rt;
+    double var_var_rt;
+} EZRTSummaryCovariance;
+
+typedef enum {
+    EZB_BOOTSTRAP_INDEPENDENT = 0,
+    EZB_BOOTSTRAP_COVARIANCE = 1
+} EZBootstrapMode;
+
+#define EZB_DEFAULT_DT 0.001
+#define EZB_DEFAULT_MAX_TIME 10.0
+#define EZB_DEFAULT_SIGMA 1.0
+
 /* Forward declarations */
 Parameters ez_inverse(SummaryStats stats);
 SummaryStats ez_forward(Parameters params);
+int ez_decision_moments(double boundary, double drift, EZDecisionMoments *out);
+int ez_rt_summary_covariance(double boundary, double drift, int n,
+    EZRTSummaryCovariance *out);
 SummaryStats sample_observations(SummaryStats moments, int sample_size, const gsl_rng *r);
 SummaryStats sample_bootstrap_stats(SummaryStats observed, const gsl_rng *r);
+SummaryStats sample_bootstrap_stats_mode(SummaryStats observed, const gsl_rng *r,
+    EZBootstrapMode mode);
 BootstrapResults bootstrap(SummaryStats observed, int n_bootstrap, const gsl_rng *r);
+BootstrapResults bootstrap_mode(SummaryStats observed, int n_bootstrap,
+    const gsl_rng *r, EZBootstrapMode mode);
 int ezb_draw_is_valid(SummaryStats boot_stats, Parameters params);
 double ezb_coverage_mc_se(int covered, int n_repetitions);
 void print_summary(BootstrapResults results);
 void free_bootstrap_results(BootstrapResults results);
 int check_coverage(Parameters true_params, BootstrapResults results);
+int simulate_ddm_trials(Parameters params, int n_trials,
+    const DDMSimulationConfig *config, gsl_rng *r, DDMTrial *trials_out);
+SummaryStats summarize_ddm_trials(const DDMTrial *trials, int n_trials);
 
 #endif /* EZB_COMMON_H */
 

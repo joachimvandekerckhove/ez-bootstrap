@@ -179,6 +179,120 @@ SummaryStats sample_observations(SummaryStats moments, int sample_size, const gs
     return obs;
 }
 
+/* Central moments of decision time. q = (a/2) * |v|, then
+ *   mu2 = (a/2)^4 * g2(q)
+ *   mu3 = (a/2)^6 * g3(q)
+ *   mu4 = (a/2)^8 * g4(q) + 3 * mu2^2
+ */
+int ez_decision_moments(double boundary, double drift, EZDecisionMoments *out) {
+    if (out == NULL || boundary <= 0.0) return -1;
+
+    double half_a = 0.5 * boundary;
+    double q_abs = half_a * fabs(drift);
+    double g2, g3, g4;
+    ez_dt_kernels(q_abs, NULL, &g2, &g3, &g4);
+
+    double half_a2 = half_a * half_a;
+    double half_a4 = half_a2 * half_a2;
+    double half_a6 = half_a4 * half_a2;
+    double half_a8 = half_a4 * half_a4;
+
+    out->mu2 = half_a4 * g2;
+    out->mu3 = half_a6 * g3;
+    out->mu4 = half_a8 * g4 + 3.0 * out->mu2 * out->mu2;
+
+    if (!isfinite(out->mu2) || !isfinite(out->mu3) || !isfinite(out->mu4)) return -1;
+    return 0;
+}
+
+/* Sampling covariance of the mean and variance of RT at sample size n:
+ *   var(mean) = mu2 / n
+ *   cov(mean, var) = mu3 / n
+ *   var(var) = (mu4 - ((n-3)/(n-1)) * mu2^2) / n
+ */
+int ez_rt_summary_covariance(double boundary, double drift, int n,
+                             EZRTSummaryCovariance *out) {
+    if (out == NULL || n < 2) return -1;
+
+    EZDecisionMoments moments;
+    if (ez_decision_moments(boundary, drift, &moments) != 0) return -1;
+    if (moments.mu2 <= 0.0 || moments.mu4 <= 0.0) return -1;
+
+    out->var_mean_rt = moments.mu2 / n;
+    out->cov_mean_rt_var_rt = moments.mu3 / n;
+    out->var_var_rt = (moments.mu4 - ((n - 3.0) / (n - 1.0)) * moments.mu2 * moments.mu2) / n;
+
+    if (out->var_mean_rt <= 0.0 || out->var_var_rt <= 0.0) return -1;
+
+    double det = out->var_mean_rt * out->var_var_rt -
+                 out->cov_mean_rt_var_rt * out->cov_mean_rt_var_rt;
+    if (det < -1e-12 * out->var_mean_rt * out->var_var_rt) return -1;
+    return 0;
+}
+
+/* Cholesky draw from the 2x2 covariance of (mean RT, RT variance):
+ *   L00 = sqrt(s00)
+ *   L10 = s01 / L00
+ *   L11 = sqrt(s11 - L10^2)
+ *   (y0, y1) = (mean0, mean1) + L * (z0, z1)
+ */
+static int ezb_sample_bivariate_normal(const gsl_rng *r,
+                                       double mean0, double mean1,
+                                       double s00, double s01, double s11,
+                                       double *out0, double *out1) {
+    if (s00 <= 0.0 || s11 <= 0.0) return -1;
+
+    double det = s00 * s11 - s01 * s01;
+    if (det < -1e-12 * s00 * s11) return -1;
+
+    double L00 = sqrt(s00);
+    double L10 = s01 / L00;
+    double L11_sq = s11 - L10 * L10;
+    if (L11_sq < -1e-12 * s11) return -1;
+    if (L11_sq < 0.0) L11_sq = 0.0;
+    double L11 = sqrt(L11_sq);
+
+    double z0 = gsl_ran_gaussian(r, 1.0);
+    double z1 = gsl_ran_gaussian(r, 1.0);
+    *out0 = mean0 + L00 * z0;
+    *out1 = mean1 + L10 * z0 + L11 * z1;
+    return 0;
+}
+
+static SummaryStats sample_bootstrap_stats_covariance(SummaryStats observed, const gsl_rng *r) {
+    SummaryStats boot;
+    boot.n = observed.n;
+    boot.accuracy = observed.accuracy;
+    boot.mean_rt = observed.mean_rt;
+    boot.var_rt = -1.0;
+
+    Parameters inferred = ez_inverse(observed);
+    SummaryStats model_moments = ez_forward(inferred);
+    double p = model_moments.accuracy;
+    if (p <= 0.0) p = 1e-12;
+    if (p >= 1.0) p = 1.0 - 1e-12;
+
+    unsigned int n_correct = gsl_ran_binomial(r, p, (unsigned int)observed.n);
+    boot.accuracy = (double)n_correct / observed.n;
+
+    if (observed.n < 2) {
+        boot.mean_rt = observed.mean_rt;
+        boot.var_rt = observed.var_rt;
+        return boot;
+    }
+
+    EZRTSummaryCovariance cov;
+    if (ez_rt_summary_covariance(inferred.boundary, inferred.drift, observed.n, &cov) != 0) {
+        return boot;
+    }
+    if (ezb_sample_bivariate_normal(r, observed.mean_rt, observed.var_rt,
+                                    cov.var_mean_rt, cov.cov_mean_rt_var_rt,
+                                    cov.var_var_rt, &boot.mean_rt, &boot.var_rt) != 0) {
+        boot.var_rt = -1.0;
+    }
+    return boot;
+}
+
 /* Sample bootstrap summary statistics from their distributions using GSL */
 SummaryStats sample_bootstrap_stats(SummaryStats observed, const gsl_rng *r) {
     SummaryStats boot;
@@ -201,8 +315,19 @@ SummaryStats sample_bootstrap_stats(SummaryStats observed, const gsl_rng *r) {
     return boot;
 }
 
-/* Run bootstrap using GSL random number generator */
-BootstrapResults bootstrap(SummaryStats observed, int n_bootstrap, const gsl_rng *r) {
+SummaryStats sample_bootstrap_stats_mode(SummaryStats observed, const gsl_rng *r,
+                                         EZBootstrapMode mode) {
+    if (mode == EZB_BOOTSTRAP_COVARIANCE) {
+        return sample_bootstrap_stats_covariance(observed, r);
+    }
+    return sample_bootstrap_stats(observed, r);
+}
+
+/* Run bootstrap using GSL random number generator.
+ * The default mode draws accuracy, mean RT, and RT variance independently.
+ */
+BootstrapResults bootstrap_mode(SummaryStats observed, int n_bootstrap,
+                                const gsl_rng *r, EZBootstrapMode mode) {
     BootstrapResults results;
     results.n_samples = n_bootstrap;
     results.boundary = malloc(n_bootstrap * sizeof(double));
@@ -220,7 +345,7 @@ BootstrapResults bootstrap(SummaryStats observed, int n_bootstrap, const gsl_rng
     int max_attempts = n_bootstrap * 20;
     while (accepted < n_bootstrap && attempts < max_attempts) {
         attempts++;
-        SummaryStats boot_stats = sample_bootstrap_stats(observed, r);
+        SummaryStats boot_stats = sample_bootstrap_stats_mode(observed, r, mode);
         Parameters params = ez_inverse(boot_stats);
         if (!ezb_draw_is_valid(boot_stats, params)) continue;
         results.boundary[accepted] = params.boundary;
@@ -230,6 +355,10 @@ BootstrapResults bootstrap(SummaryStats observed, int n_bootstrap, const gsl_rng
     }
     results.n_samples = accepted;
     return results;
+}
+
+BootstrapResults bootstrap(SummaryStats observed, int n_bootstrap, const gsl_rng *r) {
+    return bootstrap_mode(observed, n_bootstrap, r, EZB_BOOTSTRAP_INDEPENDENT);
 }
 
 /* Print summary statistics using GSL statistics functions */
@@ -352,5 +481,80 @@ int check_coverage(Parameters true_params, BootstrapResults results) {
                       true_params.ndt <= ndt_upper);
     
     return (boundary_covered << 2) | (drift_covered << 1) | ndt_covered;
+}
+
+/* Euler–Maruyama step for a Wiener process with drift v, boundary a,
+ * start a/2, and diffusion coefficient sigma. Choice is 1 at the upper
+ * boundary and 0 at the lower boundary. RT is decision time plus NDT.
+ */
+static void simulate_ddm_trial(Parameters params, const DDMSimulationConfig *config,
+                               gsl_rng *r, DDMTrial *trial) {
+    double dt = config != NULL ? config->dt : EZB_DEFAULT_DT;
+    double max_time = config != NULL ? config->max_time : EZB_DEFAULT_MAX_TIME;
+    double sigma = config != NULL ? config->sigma : EZB_DEFAULT_SIGMA;
+    double sqrt_dt = sqrt(dt);
+
+    double x = params.boundary / 2.0;
+    double t = 0.0;
+    int choice = 0;
+
+    while (t < max_time) {
+        double z = gsl_ran_gaussian(r, 1.0);
+        x += params.drift * dt + sigma * sqrt_dt * z;
+        t += dt;
+        if (x >= params.boundary) {
+            choice = 1;
+            break;
+        }
+        if (x <= 0.0) {
+            choice = 0;
+            break;
+        }
+    }
+
+    trial->choice = choice;
+    trial->reaction_time = t + params.ndt;
+}
+
+int simulate_ddm_trials(Parameters params, int n_trials,
+    const DDMSimulationConfig *config, gsl_rng *r, DDMTrial *trials_out) {
+    if (trials_out == NULL || n_trials <= 0) return 0;
+
+    for (int i = 0; i < n_trials; i++) {
+        simulate_ddm_trial(params, config, r, &trials_out[i]);
+    }
+    return n_trials;
+}
+
+/* choice: 1 upper, 0 lower. reaction_time includes non-decision time.
+ * accuracy, mean RT, and the unbiased RT variance follow from those records.
+ */
+SummaryStats summarize_ddm_trials(const DDMTrial *trials, int n_trials) {
+    SummaryStats stats = {0.0, 0.0, 0.0, n_trials};
+    if (trials == NULL || n_trials <= 0) {
+        stats.n = 0;
+        return stats;
+    }
+
+    int n_correct = 0;
+    double rt_sum = 0.0;
+    for (int i = 0; i < n_trials; i++) {
+        if (trials[i].choice == 1) n_correct++;
+        rt_sum += trials[i].reaction_time;
+    }
+
+    stats.accuracy = (double)n_correct / n_trials;
+    stats.mean_rt = rt_sum / n_trials;
+
+    if (n_trials > 1) {
+        double ss = 0.0;
+        for (int i = 0; i < n_trials; i++) {
+            double diff = trials[i].reaction_time - stats.mean_rt;
+            ss += diff * diff;
+        }
+        stats.var_rt = ss / (n_trials - 1);
+    }
+
+    return stats;
 }
 

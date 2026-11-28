@@ -23,9 +23,11 @@ From the repository root:
 ./scripts/sbc_ezddm_design.sh
 ./scripts/sbc_ezcdm_single.sh
 ./scripts/sbc_ezcdm_design.sh
+./scripts/crossmodel_ddm3.sh
+./scripts/crossmodel_ddm7.sh
 ```
 
-Each script builds its executable and runs 10,000 repetitions with `n = 100`, `B = 1000`, and seed 1. Override `REPS` and `BOOTSTRAP` for a shorter check. `./run_all.sh` runs these four studies.
+The calibration scripts use 10,000 repetitions, `n = 100`, `B = 1000`, and seed 1. The cross-model scripts use 2,000 repetitions, `B = 1000`, seed 42, and `dt = 0.0001`. Override `REPS` and `BOOTSTRAP` for a shorter check. Set `DATA_DIR` to keep a smoke test away from `data/`. `./run_all.sh` runs these studies in order.
 
 ### Building
 

@@ -9,7 +9,8 @@ LDFLAGS = -lgsl -lgslcblas -lm
 EZDDM_DIR = ezddm
 EZDDM_COMMON_SRC = $(EZDDM_DIR)/ezb_common.c
 EZDDM_COMMON_OBJ = $(EZDDM_DIR)/ezb_common.o
-EZDDM_TARGETS = $(EZDDM_DIR)/ezb_single $(EZDDM_DIR)/ezb_design_matrix $(EZDDM_DIR)/test_ezb
+EZDDM_TARGETS = $(EZDDM_DIR)/ezb_single $(EZDDM_DIR)/ezb_design_matrix $(EZDDM_DIR)/test_ezb \
+	$(EZDDM_DIR)/ezb_crossmodel
 
 # EZ-CDM (Circular Diffusion Model) targets
 EZCDM_DIR = ezcdm
@@ -34,6 +35,9 @@ $(EZDDM_DIR)/ezb_design_matrix: $(EZDDM_DIR)/ezb_design_matrix.c $(EZDDM_DIR)/ez
 $(EZDDM_DIR)/test_ezb: $(EZDDM_DIR)/test_ezb.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
+$(EZDDM_DIR)/ezb_crossmodel: $(EZDDM_DIR)/ezb_crossmodel.c $(EZDDM_DIR)/ddm_simulate.c $(EZDDM_COMMON_OBJ)
+	$(CC) $(CFLAGS) -o $@ $(EZDDM_DIR)/ezb_crossmodel.c $(EZDDM_DIR)/ddm_simulate.c $(EZDDM_COMMON_OBJ) $(LDFLAGS)
+
 $(EZDDM_COMMON_OBJ): $(EZDDM_COMMON_SRC) $(EZDDM_DIR)/ezb_common.h
 	$(CC) $(CFLAGS) -c -o $@ $(EZDDM_COMMON_SRC)
 
@@ -42,7 +46,7 @@ $(EZDDM_COMMON_OBJ): $(EZDDM_COMMON_SRC) $(EZDDM_DIR)/ezb_common.h
 $(EZCDM_DIR)/ezcdm_single: $(EZCDM_DIR)/ezcdm_single.c $(EZCDM_COMMON_SINGLE_OBJ)
 	$(CC) $(CFLAGS) -o $@ $< $(EZCDM_COMMON_SINGLE_OBJ) $(LDFLAGS)
 
-# Design matrix uses ezcdm_common_design_matrix.c (Fisher's approximation, better for design matrix)
+# Design matrix uses ezcdm_common_design_matrix.c (Newton-Raphson kappa, same rule as the single-condition copy)
 $(EZCDM_DIR)/ezcdm_design_matrix: $(EZCDM_DIR)/ezcdm_design_matrix.c $(EZCDM_DIR)/ezcdm_design_matrix_impl.c $(EZCDM_COMMON_DESIGN_MATRIX_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_design_matrix.c $(EZCDM_DIR)/ezcdm_design_matrix_impl.c $(EZCDM_COMMON_DESIGN_MATRIX_OBJ) $(LDFLAGS)
 
