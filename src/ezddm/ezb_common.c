@@ -543,7 +543,8 @@ SummaryStats summarize_ddm_trials(const DDMTrial *trials, int n_trials) {
         rt_sum += trials[i].reaction_time;
     }
 
-    stats.accuracy = (double)n_correct / n_trials;
+    /* Half a correct and half an error, so accuracy is never 0 or 1. */
+    stats.accuracy = (n_correct + 0.5) / (n_trials + 1.0);
     stats.mean_rt = rt_sum / n_trials;
 
     if (n_trials > 1) {
