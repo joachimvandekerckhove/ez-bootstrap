@@ -325,6 +325,9 @@ TSWLatexianTemp*
 # Uncomment the next line to have this generated file ignored.
 #*Notes.bib
 
+# Large-n logs (the script rewrites these)
+results/logs/
+
 # C build products (rebuild with make)
 *.o
 src/ezddm/ezb_single

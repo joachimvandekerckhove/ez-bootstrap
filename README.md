@@ -4,19 +4,25 @@ C implementation of the EZ Bootstrap algorithm for uncertainty quantification in
 
 ## Overview
 
-This repository contains a high-performance C implementation of the computationally efficient bootstrap (CEB) method for the EZ diffusion model. The EZ Bootstrap method provides fast uncertainty quantification by operating directly on summary statistics rather than raw trial data, achieving 100-1000x speed improvements over full Bayesian methods while maintaining comparable statistical validity.
+This repository contains a C implementation of the computationally efficient bootstrap for the EZ diffusion model. The method quantifies uncertainty from summary statistics rather than from a fresh diffusion path on every bootstrap draw.
 
-## Project Structure
+## Layout
 
-- **`src/`**: C implementation of the EZ Bootstrap algorithm
-  - See `src/README.md` for detailed documentation
-- **`tex/`**: LaTeX source files for the associated paper
-  - See `tex/README.md` for compilation instructions
-- **`run_simulations.sh`**: Script to run simulation studies
+- **`src/`**: EZ-DDM and EZ-CDM programs. `make` in that directory builds them.
+- **`scripts/`**: one shell script per simulation study
+- **`data/`**: saved diffusion trials for the slow studies
+- **`results/tables/`**: cross-model coverage tables
+- **`./run_all.sh`**: runs every study, in order
 
-## Reproducing the calibration studies
+## Reproducing the studies
 
-From the repository root:
+Install GSL, then from the repository root:
+
+```bash
+./run_all.sh
+```
+
+Or run one study:
 
 ```bash
 ./scripts/sbc_ezddm_single.sh
@@ -29,55 +35,41 @@ From the repository root:
 ./scripts/robust_ddm.sh
 ./scripts/robust_cdm.sh
 ./scripts/cdm_stress.sh
+./scripts/sbc_cdm_large_n.sh
 ```
 
-The calibration scripts use 10,000 repetitions, `n = 100`, `B = 1000`, and seed 1. The cross-model scripts use 2,000 repetitions, `B = 1000`, seed 42, and `dt = 0.0001`. The contamination scripts use `n = 200`, contamination probabilities 0, 0.05, and 0.10, and `dt = 0.001`; they resimulate each repetition. Override `REPS` and `BOOTSTRAP` for a shorter check. Set `DATA_DIR` to keep a smoke test away from `data/`. `./run_all.sh` runs these studies in order.
+Each script builds its executable. Override `REPS` and `BOOTSTRAP` for a shorter check. Set `DATA_DIR` to a temporary directory so a short run does not replace the saved trials.
 
-### Building
+| Study | Defaults |
+| --- | --- |
+| Calibration (`sbc_ez*`) | 10,000 repetitions, `n = 100`, `B = 1000`, seed 1 |
+| Cross-model | 2,000 repetitions, `B = 1000`, seed 42, `dt = 0.0001` |
+| Contamination (`robust_*`) | `n = 200`, contamination 0, 0.05, and 0.10, `dt = 0.001`, seed 42 |
+| Stress (`cdm_stress`) | 2,000 repetitions, `B = 1000`, seed 42, `dt = 0.0005` |
+| Large `n` | `n` in {100, 500, 1000, 2000}, 2,000 repetitions, `B = 1000`, seed 1 |
 
-```bash
-cd src
-make
-```
+The six cross-model tables are already in `results/tables/`. The trials that produced them are in `data/ddm3/`, `data/ddm7/`, and `data/cdm/` (`cell_01.bin` through `cell_09.bin`). Stress trials are in `data/stress/`. A later run with the same header loads those files and only repeats the bootstrap. Contamination is fast, so those scripts resimulate every repetition and do not keep a trial archive. Calibration and the large-`n` sweep draw summary statistics directly and have no trial files.
 
-This builds all executables:
-- `ezb_single`: Single-condition EZ bootstrap
-- `ezb_design_matrix`: Design matrix EZ bootstrap
-- `test_ezb`: Test runner
-- `run_simulations`: Simulation runner
-
-### Running Simulations
-
-```bash
-# Run the full simulation study
-./run_simulations.sh
-
-# Or run individual simulations
-cd src
-./ezb_single --simulation 10000 100 1000 --seed 1
-./ezb_design_matrix --simulation 10000 100 1000 --seed 1
-```
+`./run_simulations.sh` runs the two EZ-DDM calibration scripts.
 
 ## Dependencies
 
-- **GSL (GNU Scientific Library)**: Required for mathematical operations and random number generation
-- **Standard C library**: For basic functionality
-- **Make**: For building the project
-
-### Installing GSL
+- **GSL (GNU Scientific Library)**
+- **Make** and a C99 compiler
 
 On Ubuntu/Debian:
+
 ```bash
 sudo apt-get install libgsl-dev
 ```
 
 On macOS:
+
 ```bash
 brew install gsl
 ```
 
 ## Documentation
 
-- **Source code documentation**: See `src/README.md`
-- **Paper/documentation**: See `tex/README.md` for compilation instructions
-
+- Source notes: `src/README.md`
+- Paper sources: `tex/README.md`
