@@ -10,7 +10,7 @@ EZDDM_DIR = ezddm
 EZDDM_COMMON_SRC = $(EZDDM_DIR)/ezb_common.c
 EZDDM_COMMON_OBJ = $(EZDDM_DIR)/ezb_common.o
 EZDDM_TARGETS = $(EZDDM_DIR)/ezb_single $(EZDDM_DIR)/ezb_design_matrix $(EZDDM_DIR)/test_ezb \
-	$(EZDDM_DIR)/ezb_crossmodel
+	$(EZDDM_DIR)/ezb_crossmodel $(EZDDM_DIR)/ezb_robust
 
 # EZ-CDM (Circular Diffusion Model) targets
 EZCDM_DIR = ezcdm
@@ -21,7 +21,7 @@ EZCDM_COMMON_SINGLE_OBJ = $(EZCDM_DIR)/ezcdm_common_single.o
 EZCDM_COVARIANCE_SRC = $(EZCDM_DIR)/ezcdm_covariance.c
 EZCDM_COVARIANCE_OBJ = $(EZCDM_DIR)/ezcdm_covariance.o
 EZCDM_TARGETS = $(EZCDM_DIR)/ezcdm_single $(EZCDM_DIR)/ezcdm_design_matrix $(EZCDM_DIR)/test_ezcdm \
-	$(EZCDM_DIR)/ezcdm_crossmodel
+	$(EZCDM_DIR)/ezcdm_crossmodel $(EZCDM_DIR)/ezcdm_robust
 
 # All targets
 TARGETS = $(EZDDM_TARGETS) $(EZCDM_TARGETS)
@@ -41,6 +41,9 @@ $(EZDDM_DIR)/test_ezb: $(EZDDM_DIR)/test_ezb.c
 $(EZDDM_DIR)/ezb_crossmodel: $(EZDDM_DIR)/ezb_crossmodel.c $(EZDDM_DIR)/ddm_simulate.c $(EZDDM_COMMON_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(EZDDM_DIR)/ezb_crossmodel.c $(EZDDM_DIR)/ddm_simulate.c $(EZDDM_COMMON_OBJ) $(LDFLAGS)
 
+$(EZDDM_DIR)/ezb_robust: $(EZDDM_DIR)/ezb_robust.c $(EZDDM_COMMON_OBJ)
+	$(CC) $(CFLAGS) -o $@ $< $(EZDDM_COMMON_OBJ) $(LDFLAGS)
+
 $(EZDDM_COMMON_OBJ): $(EZDDM_COMMON_SRC) $(EZDDM_DIR)/ezb_common.h
 	$(CC) $(CFLAGS) -c -o $@ $(EZDDM_COMMON_SRC)
 
@@ -55,6 +58,9 @@ $(EZCDM_DIR)/ezcdm_design_matrix: $(EZCDM_DIR)/ezcdm_design_matrix.c $(EZCDM_DIR
 
 $(EZCDM_DIR)/ezcdm_crossmodel: $(EZCDM_DIR)/ezcdm_crossmodel.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_crossmodel.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ) $(LDFLAGS)
+
+$(EZCDM_DIR)/ezcdm_robust: $(EZCDM_DIR)/ezcdm_robust.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ)
+	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_robust.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ) $(LDFLAGS)
 
 $(EZCDM_DIR)/test_ezcdm: $(EZCDM_DIR)/test_ezcdm.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
