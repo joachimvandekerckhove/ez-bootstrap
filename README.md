@@ -28,6 +28,7 @@ From the repository root:
 ./scripts/crossmodel_cdm.sh
 ./scripts/robust_ddm.sh
 ./scripts/robust_cdm.sh
+./scripts/cdm_stress.sh
 ```
 
 The calibration scripts use 10,000 repetitions, `n = 100`, `B = 1000`, and seed 1. The cross-model scripts use 2,000 repetitions, `B = 1000`, seed 42, and `dt = 0.0001`. The contamination scripts use `n = 200`, contamination probabilities 0, 0.05, and 0.10, and `dt = 0.001`; they resimulate each repetition. Override `REPS` and `BOOTSTRAP` for a shorter check. Set `DATA_DIR` to keep a smoke test away from `data/`. `./run_all.sh` runs these studies in order.

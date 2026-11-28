@@ -21,7 +21,7 @@ EZCDM_COMMON_SINGLE_OBJ = $(EZCDM_DIR)/ezcdm_common_single.o
 EZCDM_COVARIANCE_SRC = $(EZCDM_DIR)/ezcdm_covariance.c
 EZCDM_COVARIANCE_OBJ = $(EZCDM_DIR)/ezcdm_covariance.o
 EZCDM_TARGETS = $(EZCDM_DIR)/ezcdm_single $(EZCDM_DIR)/ezcdm_design_matrix $(EZCDM_DIR)/test_ezcdm \
-	$(EZCDM_DIR)/ezcdm_crossmodel $(EZCDM_DIR)/ezcdm_robust
+	$(EZCDM_DIR)/ezcdm_crossmodel $(EZCDM_DIR)/ezcdm_robust $(EZCDM_DIR)/ezcdm_stress
 
 # All targets
 TARGETS = $(EZDDM_TARGETS) $(EZCDM_TARGETS)
@@ -61,6 +61,9 @@ $(EZCDM_DIR)/ezcdm_crossmodel: $(EZCDM_DIR)/ezcdm_crossmodel.c $(EZCDM_DIR)/ezcd
 
 $(EZCDM_DIR)/ezcdm_robust: $(EZCDM_DIR)/ezcdm_robust.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_robust.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ) $(LDFLAGS)
+
+$(EZCDM_DIR)/ezcdm_stress: $(EZCDM_DIR)/ezcdm_stress.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ)
+	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_stress.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ) $(LDFLAGS)
 
 $(EZCDM_DIR)/test_ezcdm: $(EZCDM_DIR)/test_ezcdm.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
