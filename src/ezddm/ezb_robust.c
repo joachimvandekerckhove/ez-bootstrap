@@ -18,7 +18,7 @@
 
 #define DEFAULT_REPS 2000
 #define DEFAULT_BOOTSTRAP 1000
-#define DEFAULT_SEED 42
+#define DEFAULT_SEED 1
 #define DEFAULT_N 200
 #define DEFAULT_DT 0.001
 #define IQR_SCALE 1.349
@@ -203,8 +203,7 @@ static void run_level(double p_contam, int n_reps, int n_bootstrap, int n_trials
     memset(robust, 0, sizeof(*robust));
     gsl_rng *r;
     const gsl_rng_type *T;
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     r = gsl_rng_alloc(T);
     gsl_rng_set(r, seed);
 

@@ -18,7 +18,7 @@
 
 #define DEFAULT_REPS 2000
 #define DEFAULT_BOOTSTRAP 1000
-#define DEFAULT_SEED 42
+#define DEFAULT_SEED 1
 #define DEFAULT_OUTPUT_DIR "results/tables"
 #define DEFAULT_DATA_DIR "data"
 
@@ -239,8 +239,7 @@ static DDMTrial *load_or_simulate(const char *data_dir, const char *model,
 
     gsl_rng *sim;
     const gsl_rng_type *T;
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     sim = gsl_rng_alloc(T);
     gsl_rng_set(sim, seed + (unsigned long)cell);
 
@@ -274,8 +273,7 @@ static void coverage_for_cell(const GridCell *spec, const DDMTrial *trials,
                               int *boundary_cov, int *drift_cov, int *ndt_cov) {
     gsl_rng *r;
     const gsl_rng_type *T;
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     r = gsl_rng_alloc(T);
     /* Offset keeps this stream off the simulation seed and off the other mode. */
     unsigned long boot_seed = seed + 1000003UL * (unsigned long)(mode + 1) + (unsigned long)cell;

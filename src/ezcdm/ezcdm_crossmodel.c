@@ -20,7 +20,7 @@
 
 #define DEFAULT_REPS 2000
 #define DEFAULT_BOOTSTRAP 1000
-#define DEFAULT_SEED 42UL
+#define DEFAULT_SEED 1UL
 #define DEFAULT_OUTPUT_DIR "results/tables"
 #define DEFAULT_DATA_DIR "data"
 #define N_CELLS 9
@@ -165,8 +165,7 @@ static CDMTrial *load_or_simulate(const char *data_dir, int cell, const GridCell
 
     gsl_rng *sim;
     const gsl_rng_type *T;
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     sim = gsl_rng_alloc(T);
     gsl_rng_set(sim, seed + (unsigned long)cell);
 
@@ -195,8 +194,7 @@ static void coverage_for_cell(const GridCell *spec, const CDMTrial *trials,
                               int *radius_cov, int *ndt_cov, int *total_cov) {
     gsl_rng *r;
     const gsl_rng_type *T;
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     r = gsl_rng_alloc(T);
     unsigned long boot_seed = seed + 1000003UL * (unsigned long)(mode + 1) + (unsigned long)cell;
     gsl_rng_set(r, boot_seed);

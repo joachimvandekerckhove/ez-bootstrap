@@ -38,14 +38,14 @@ Or run one study:
 ./scripts/sbc_cdm_large_n.sh
 ```
 
-Each script builds its executable. Override `REPS` and `BOOTSTRAP` for a shorter check. Set `DATA_DIR` to a temporary directory so a short run does not replace the saved trials.
+Each script builds its executable. Draws use the GSL Mersenne Twister and the seed in the table below, including when `GSL_RNG_TYPE` is set. Override `REPS` and `BOOTSTRAP` for a shorter check. Set `DATA_DIR` to a temporary directory so a short run does not replace the saved trials.
 
 | Study | Defaults |
 | --- | --- |
 | Calibration (`sbc_ez*`) | 10,000 repetitions, `n = 100`, `B = 1000`, seed 1 |
-| Cross-model | 2,000 repetitions, `B = 1000`, seed 42, `dt = 0.0001` |
-| Contamination (`robust_*`) | `n = 200`, contamination 0, 0.05, and 0.10, `dt = 0.001`, seed 42 |
-| Stress (`cdm_stress`) | 2,000 repetitions, `B = 1000`, seed 42, `dt = 0.0005` |
+| Cross-model | 2,000 repetitions, `B = 1000`, seed 1, `dt = 0.0001` |
+| Contamination (`robust_*`) | `n = 200`, contamination 0, 0.05, and 0.10, `dt = 0.001`, seed 1 |
+| Stress (`cdm_stress`) | 2,000 repetitions, `B = 1000`, seed 1, `dt = 0.0005` |
 | Large `n` | `n` in {100, 500, 1000, 2000}, 2,000 repetitions, `B = 1000`, seed 1 |
 
 The six cross-model tables are already in `results/tables/`. The trials that produced them are in `data/ddm3/`, `data/ddm7/`, and `data/cdm/` (`cell_01.bin` through `cell_09.bin`). Stress trials are in `data/stress/`. A later run with the same header loads those files and only repeats the bootstrap. Contamination is fast, so those scripts resimulate every repetition and do not keep a trial archive. Calibration and the large-`n` sweep draw summary statistics directly and have no trial files.

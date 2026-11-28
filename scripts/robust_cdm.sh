@@ -7,5 +7,5 @@ make ezcdm/ezcdm_robust
 REPS="${REPS:-2000}"
 BOOTSTRAP="${BOOTSTRAP:-1000}"
 N="${N:-200}"
-SEED="${SEED:-42}"
+SEED="${SEED:-1}"
 ./ezcdm/ezcdm_robust --reps "$REPS" --bootstrap "$BOOTSTRAP" --n "$N" --seed "$SEED"

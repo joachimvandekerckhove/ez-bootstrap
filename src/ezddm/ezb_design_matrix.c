@@ -84,10 +84,9 @@ void demo_design_matrix(DesignMatrix *dm, int sample_size) {
     gsl_rng *r;
     const gsl_rng_type *T;
     
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     r = gsl_rng_alloc(T);
-    gsl_rng_set(r, (unsigned long)time(NULL));
+    gsl_rng_set(r, 1UL);
     
     printf("EZ Bootstrap (EZB) - Design Matrix Demo\n");
     printf("=======================================\n\n");
@@ -181,12 +180,8 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
     gsl_rng *r;
     const gsl_rng_type *T;
     
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     r = gsl_rng_alloc(T);
-    if (seed == 0) {
-        seed = (unsigned long)time(NULL);
-    }
     gsl_rng_set(r, seed);
     
     /* Create example design matrix */
@@ -465,7 +460,7 @@ int main(int argc, char *argv[]) {
         int n_repetitions = 1000;
         int sample_size = 100;
         int n_bootstrap = 1000;
-        unsigned long seed = 0;  /* 0 means use time-based seed */
+        unsigned long seed = 1;
         
         int arg_idx = 2;
         while (arg_idx < argc) {

@@ -6,7 +6,7 @@ cd "$ROOT/src"
 make ezddm/ezb_crossmodel
 REPS="${REPS:-2000}"
 BOOTSTRAP="${BOOTSTRAP:-1000}"
-SEED="${SEED:-42}"
+SEED="${SEED:-1}"
 DATA_DIR="${DATA_DIR:-$ROOT/data}"
 OUT_DIR="${OUT_DIR:-$ROOT/results/tables}"
 for MODE in independent covariance; do

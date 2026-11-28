@@ -17,7 +17,7 @@
 
 #define DEFAULT_REPS 2000
 #define DEFAULT_BOOTSTRAP 1000
-#define DEFAULT_SEED 42UL
+#define DEFAULT_SEED 1UL
 #define DEFAULT_DT 0.0005
 #define DEFAULT_DATA_DIR "data"
 
@@ -159,8 +159,7 @@ static CDMTrial *load_or_simulate(const char *data_dir, const StressCell *cell,
     }
     gsl_rng *sim;
     const gsl_rng_type *T;
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     sim = gsl_rng_alloc(T);
     gsl_rng_set(sim, seed + (unsigned long)cell->file_index + (cell->study[0] == 'w' && cell->study[1] == 'r' ? 100UL : 0UL));
     for (int rep = 0; rep < n_reps; rep++) {
@@ -199,8 +198,7 @@ static void cover_mode(const StressCell *cell, const CDMTrial *trials, int n_rep
                        int *circ, int *linear, int *mag, int *rad, int *ndt, int *joint) {
     gsl_rng *r;
     const gsl_rng_type *T;
-    gsl_rng_env_setup();
-    T = gsl_rng_default;
+    T = gsl_rng_mt19937;
     r = gsl_rng_alloc(T);
     gsl_rng_set(r, seed + 1000003UL * (unsigned long)(mode + 1) + (unsigned long)cell->file_index);
     *circ = *linear = *mag = *rad = *ndt = *joint = 0;
