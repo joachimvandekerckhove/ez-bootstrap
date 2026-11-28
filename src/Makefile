@@ -18,7 +18,10 @@ EZCDM_COMMON_DESIGN_MATRIX_SRC = $(EZCDM_DIR)/ezcdm_common_design_matrix.c
 EZCDM_COMMON_DESIGN_MATRIX_OBJ = $(EZCDM_DIR)/ezcdm_common_design_matrix.o
 EZCDM_COMMON_SINGLE_SRC = $(EZCDM_DIR)/ezcdm_common_single.c
 EZCDM_COMMON_SINGLE_OBJ = $(EZCDM_DIR)/ezcdm_common_single.o
-EZCDM_TARGETS = $(EZCDM_DIR)/ezcdm_single $(EZCDM_DIR)/ezcdm_design_matrix $(EZCDM_DIR)/test_ezcdm
+EZCDM_COVARIANCE_SRC = $(EZCDM_DIR)/ezcdm_covariance.c
+EZCDM_COVARIANCE_OBJ = $(EZCDM_DIR)/ezcdm_covariance.o
+EZCDM_TARGETS = $(EZCDM_DIR)/ezcdm_single $(EZCDM_DIR)/ezcdm_design_matrix $(EZCDM_DIR)/test_ezcdm \
+	$(EZCDM_DIR)/ezcdm_crossmodel
 
 # All targets
 TARGETS = $(EZDDM_TARGETS) $(EZCDM_TARGETS)
@@ -43,12 +46,15 @@ $(EZDDM_COMMON_OBJ): $(EZDDM_COMMON_SRC) $(EZDDM_DIR)/ezb_common.h
 
 # EZ-CDM targets
 # Single uses ezcdm_common_single.c (Newton-Raphson method, better for single condition)
-$(EZCDM_DIR)/ezcdm_single: $(EZCDM_DIR)/ezcdm_single.c $(EZCDM_COMMON_SINGLE_OBJ)
-	$(CC) $(CFLAGS) -o $@ $< $(EZCDM_COMMON_SINGLE_OBJ) $(LDFLAGS)
+$(EZCDM_DIR)/ezcdm_single: $(EZCDM_DIR)/ezcdm_single.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ)
+	$(CC) $(CFLAGS) -o $@ $< $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ) $(LDFLAGS)
 
 # Design matrix uses ezcdm_common_design_matrix.c (Newton-Raphson kappa, same rule as the single-condition copy)
-$(EZCDM_DIR)/ezcdm_design_matrix: $(EZCDM_DIR)/ezcdm_design_matrix.c $(EZCDM_DIR)/ezcdm_design_matrix_impl.c $(EZCDM_COMMON_DESIGN_MATRIX_OBJ)
-	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_design_matrix.c $(EZCDM_DIR)/ezcdm_design_matrix_impl.c $(EZCDM_COMMON_DESIGN_MATRIX_OBJ) $(LDFLAGS)
+$(EZCDM_DIR)/ezcdm_design_matrix: $(EZCDM_DIR)/ezcdm_design_matrix.c $(EZCDM_DIR)/ezcdm_design_matrix_impl.c $(EZCDM_COMMON_DESIGN_MATRIX_OBJ) $(EZCDM_COVARIANCE_OBJ)
+	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_design_matrix.c $(EZCDM_DIR)/ezcdm_design_matrix_impl.c $(EZCDM_COMMON_DESIGN_MATRIX_OBJ) $(EZCDM_COVARIANCE_OBJ) $(LDFLAGS)
+
+$(EZCDM_DIR)/ezcdm_crossmodel: $(EZCDM_DIR)/ezcdm_crossmodel.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ)
+	$(CC) $(CFLAGS) -o $@ $(EZCDM_DIR)/ezcdm_crossmodel.c $(EZCDM_DIR)/ezcdm_simulate.c $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ) $(LDFLAGS)
 
 $(EZCDM_DIR)/test_ezcdm: $(EZCDM_DIR)/test_ezcdm.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
@@ -59,7 +65,10 @@ $(EZCDM_COMMON_DESIGN_MATRIX_OBJ): $(EZCDM_COMMON_DESIGN_MATRIX_SRC) $(EZCDM_DIR
 $(EZCDM_COMMON_SINGLE_OBJ): $(EZCDM_COMMON_SINGLE_SRC) $(EZCDM_DIR)/ezcdm_common.h
 	$(CC) $(CFLAGS) -c -o $@ $(EZCDM_COMMON_SINGLE_SRC)
 
+$(EZCDM_COVARIANCE_OBJ): $(EZCDM_COVARIANCE_SRC) $(EZCDM_DIR)/ezcdm_covariance.h $(EZCDM_DIR)/ezcdm_common.h
+	$(CC) $(CFLAGS) -c -o $@ $(EZCDM_COVARIANCE_SRC)
+
 clean:
-	rm -f $(TARGETS) $(EZDDM_COMMON_OBJ) $(EZCDM_COMMON_DESIGN_MATRIX_OBJ) $(EZCDM_COMMON_SINGLE_OBJ) $(EZDDM_DIR)/*.o $(EZCDM_DIR)/*.o
+	rm -f $(TARGETS) $(EZDDM_COMMON_OBJ) $(EZCDM_COMMON_DESIGN_MATRIX_OBJ) $(EZCDM_COMMON_SINGLE_OBJ) $(EZCDM_COVARIANCE_OBJ) $(EZDDM_DIR)/*.o $(EZCDM_DIR)/*.o
 
 .PHONY: all clean
