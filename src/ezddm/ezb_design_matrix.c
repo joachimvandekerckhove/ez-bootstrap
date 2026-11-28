@@ -280,23 +280,43 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
             ndt_samples[i] = malloc(n_bootstrap * sizeof(double));
         }
         
+        int valid_samples = 0;
         for (int b = 0; b < n_bootstrap; b++) {
+            if (bw_list[b] == NULL) continue;
             for (int i = 0; i < n_boundary_weights; i++) {
-                boundary_samples[i][b] = bw_list[b]->boundary_weights[i];
+                boundary_samples[i][valid_samples] = bw_list[b]->boundary_weights[i];
             }
             for (int i = 0; i < n_drift_weights; i++) {
-                drift_samples[i][b] = bw_list[b]->drift_weights[i];
+                drift_samples[i][valid_samples] = bw_list[b]->drift_weights[i];
             }
             for (int i = 0; i < n_ndt_weights; i++) {
-                ndt_samples[i][b] = bw_list[b]->ndt_weights[i];
+                ndt_samples[i][valid_samples] = bw_list[b]->ndt_weights[i];
             }
+            valid_samples++;
+        }
+
+        /* Too few invertible draws: this repetition is not covered. */
+        if (valid_samples < n_bootstrap / 2) {
+            for (int b = 0; b < n_bootstrap; b++) {
+                beta_weights_free(bw_list[b]);
+            }
+            free(bw_list);
+            for (int i = 0; i < n_boundary_weights; i++) free(boundary_samples[i]);
+            for (int i = 0; i < n_drift_weights; i++) free(drift_samples[i]);
+            for (int i = 0; i < n_ndt_weights; i++) free(ndt_samples[i]);
+            free(boundary_samples);
+            free(drift_samples);
+            free(ndt_samples);
+            free(true_params);
+            free(observations);
+            continue;
         }
         
         /* Check coverage for each weight */
         for (int i = 0; i < n_boundary_weights; i++) {
-            gsl_sort(boundary_samples[i], 1, n_bootstrap);
-            int idx_025 = (int)(0.025 * (n_bootstrap - 1));
-            int idx_975 = (int)(0.975 * (n_bootstrap - 1));
+            gsl_sort(boundary_samples[i], 1, valid_samples);
+            int idx_025 = (int)(0.025 * (valid_samples - 1));
+            int idx_975 = (int)(0.975 * (valid_samples - 1));
             double lower = boundary_samples[i][idx_025];
             double upper = boundary_samples[i][idx_975];
             if (lower <= true_boundary_weights[i] && true_boundary_weights[i] <= upper) {
@@ -305,9 +325,9 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
         }
         
         for (int i = 0; i < n_drift_weights; i++) {
-            gsl_sort(drift_samples[i], 1, n_bootstrap);
-            int idx_025 = (int)(0.025 * (n_bootstrap - 1));
-            int idx_975 = (int)(0.975 * (n_bootstrap - 1));
+            gsl_sort(drift_samples[i], 1, valid_samples);
+            int idx_025 = (int)(0.025 * (valid_samples - 1));
+            int idx_975 = (int)(0.975 * (valid_samples - 1));
             double lower = drift_samples[i][idx_025];
             double upper = drift_samples[i][idx_975];
             if (lower <= true_drift_weights[i] && true_drift_weights[i] <= upper) {
@@ -316,9 +336,9 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
         }
         
         for (int i = 0; i < n_ndt_weights; i++) {
-            gsl_sort(ndt_samples[i], 1, n_bootstrap);
-            int idx_025 = (int)(0.025 * (n_bootstrap - 1));
-            int idx_975 = (int)(0.975 * (n_bootstrap - 1));
+            gsl_sort(ndt_samples[i], 1, valid_samples);
+            int idx_025 = (int)(0.025 * (valid_samples - 1));
+            int idx_975 = (int)(0.975 * (valid_samples - 1));
             double lower = ndt_samples[i][idx_025];
             double upper = ndt_samples[i][idx_975];
             if (lower <= true_ndt_weights[i] && true_ndt_weights[i] <= upper) {
