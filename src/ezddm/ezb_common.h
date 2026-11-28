@@ -46,6 +46,8 @@ SummaryStats ez_forward(Parameters params);
 SummaryStats sample_observations(SummaryStats moments, int sample_size, const gsl_rng *r);
 SummaryStats sample_bootstrap_stats(SummaryStats observed, const gsl_rng *r);
 BootstrapResults bootstrap(SummaryStats observed, int n_bootstrap, const gsl_rng *r);
+int ezb_draw_is_valid(SummaryStats boot_stats, Parameters params);
+double ezb_coverage_mc_se(int covered, int n_repetitions);
 void print_summary(BootstrapResults results);
 void free_bootstrap_results(BootstrapResults results);
 int check_coverage(Parameters true_params, BootstrapResults results);

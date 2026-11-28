@@ -59,7 +59,7 @@ CDMBetaWeights** ezcdm_design_matrix_bootstrap(CDMSummaryStats *observations, in
     /* Bootstrap loop */
     int b = 0;
     int total_attempts = 0;
-    int max_total_attempts = n_bootstrap * 100;  /* Maximum total attempts */
+    int max_total_attempts = n_bootstrap * 20;
     
     while (b < n_bootstrap && total_attempts < max_total_attempts) {
         total_attempts++;
@@ -86,31 +86,24 @@ CDMBetaWeights** ezcdm_design_matrix_bootstrap(CDMSummaryStats *observations, in
             valid = 1;
             for (int i = 0; i < n_conditions; i++) {
                 boot_params[i] = ezcdm_inverse(boot_obs[i]);
-                /* Check if parameters are valid (non-zero for positive parameters) */
-                if (boot_params[i].drift_mag <= 0.0 || 
-                    boot_params[i].boundary_radius <= 0.0 || 
-                    boot_params[i].ndt < 0.0 ||
-                    boot_params[i].drift_mag > 100.0 ||
-                    boot_params[i].boundary_radius > 100.0 ||
-                    boot_params[i].ndt > 10.0) {
+                /* Keep a negative non-decision time. Reject only a failed inversion. */
+                if (!isfinite(boot_params[i].drift_mag) || !isfinite(boot_params[i].boundary_radius) ||
+                    !isfinite(boot_params[i].ndt) ||
+                    boot_params[i].drift_mag <= 0.0 ||
+                    boot_params[i].boundary_radius <= 0.0) {
                     valid = 0;
                     break;
                 }
+                boot_params[i].drift_angle = observations[i].mca +
+                    ezcdm_angle_diff(boot_params[i].drift_angle, observations[i].mca);
             }
             
             free(boot_obs);
         }
         
-        /* If we still don't have valid parameters after retries, use original parameters as fallback */
         if (!valid) {
-            if (boot_params != NULL) {
-                free(boot_params);
-            }
-            /* Fallback: use original parameters (this should be rare) */
-            boot_params = malloc(n_conditions * sizeof(CDMParameters));
-            for (int i = 0; i < n_conditions; i++) {
-                boot_params[i] = params[i];
-            }
+            free(boot_params);
+            continue;
         }
         
         /* Estimate beta weights */
@@ -427,12 +420,10 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
         
         /* Check coverage for each weight */
         for (int i = 0; i < n_drift_angle_weights; i++) {
-            gsl_sort(drift_angle_samples[i], 1, valid_samples);
-            int idx_025 = (int)(0.025 * (valid_samples - 1));
-            int idx_975 = (int)(0.975 * (valid_samples - 1));
-            double lower = drift_angle_samples[i][idx_025];
-            double upper = drift_angle_samples[i][idx_975];
-            if (lower <= true_drift_angle_weights[i] && true_drift_angle_weights[i] <= upper) {
+            double lower, upper;
+            ezcdm_circular_percentile_interval(drift_angle_samples[i], valid_samples,
+                                               true_drift_angle_weights[i], &lower, &upper);
+            if (ezcdm_angle_in_interval(true_drift_angle_weights[i], lower, upper)) {
                 drift_angle_coverage[i]++;
             }
         }
@@ -514,23 +505,27 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
     printf("Coverage (should be ≈ 95%%):\n");
     printf("Drift angle weights:\n");
     for (int i = 0; i < n_drift_angle_weights; i++) {
-        printf("  Weight %d: %.1f%%\n", i + 1, 
-               100.0 * drift_angle_coverage[i] / n_repetitions);
+        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+               100.0 * drift_angle_coverage[i] / n_repetitions,
+               ezcdm_coverage_mc_se(drift_angle_coverage[i], n_repetitions));
     }
     printf("Drift magnitude weights:\n");
     for (int i = 0; i < n_drift_mag_weights; i++) {
-        printf("  Weight %d: %.1f%%\n", i + 1, 
-               100.0 * drift_mag_coverage[i] / n_repetitions);
+        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+               100.0 * drift_mag_coverage[i] / n_repetitions,
+               ezcdm_coverage_mc_se(drift_mag_coverage[i], n_repetitions));
     }
     printf("Boundary radius weights:\n");
     for (int i = 0; i < n_boundary_radius_weights; i++) {
-        printf("  Weight %d: %.1f%%\n", i + 1, 
-               100.0 * boundary_radius_coverage[i] / n_repetitions);
+        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+               100.0 * boundary_radius_coverage[i] / n_repetitions,
+               ezcdm_coverage_mc_se(boundary_radius_coverage[i], n_repetitions));
     }
     printf("NDT weights:\n");
     for (int i = 0; i < n_ndt_weights; i++) {
-        printf("  Weight %d: %.1f%%\n", i + 1, 
-               100.0 * ndt_coverage[i] / n_repetitions);
+        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+               100.0 * ndt_coverage[i] / n_repetitions,
+               ezcdm_coverage_mc_se(ndt_coverage[i], n_repetitions));
     }
     
     /* Timing statistics */

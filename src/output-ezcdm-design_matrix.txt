@@ -20,26 +20,28 @@ Simulation Results
 
 Coverage (should be ≈ 95%):
 Drift angle weights:
-  Weight 1: 89.5%
-  Weight 2: 94.5%
-  Weight 3: 94.2%
+  Weight 1: 90.9% (± 0.3% MCSE)
+  Weight 2: 94.7% (± 0.2% MCSE)
+  Weight 3: 94.0% (± 0.2% MCSE)
 Drift magnitude weights:
-  Weight 1: 94.5%
-  Weight 2: 94.4%
-  Weight 3: 89.3%
+  Weight 1: 96.7% (± 0.2% MCSE)
+  Weight 2: 95.2% (± 0.2% MCSE)
+  Weight 3: 94.3% (± 0.2% MCSE)
 Boundary radius weights:
-  Weight 1: 95.8%
-  Weight 2: 94.8%
-  Weight 3: 93.0%
+  Weight 1: 95.3% (± 0.2% MCSE)
+  Weight 2: 94.8% (± 0.2% MCSE)
+  Weight 3: 94.8% (± 0.2% MCSE)
 NDT weights:
-  Weight 1: 95.8%
-  Weight 2: 94.6%
-  Weight 3: 95.7%
+  Weight 1: 94.4% (± 0.2% MCSE)
+  Weight 2: 94.8% (± 0.2% MCSE)
+  Weight 3: 94.6% (± 0.2% MCSE)
+
+Bootstrap retry rejections: 1271092
 
 Iteration timing statistics:
-  Mean:  1.27 ms
-  Std:   0.20 ms
-  Min:   1.08 ms
-  Max:   3.21 ms
-  Total: 19134.81 ms (includes overhead)
+  Mean:  2.92 ms
+  Std:   0.40 ms
+  Min:   2.49 ms
+  Max:   8.84 ms
+  Total: 38527.80 ms (includes overhead)
 

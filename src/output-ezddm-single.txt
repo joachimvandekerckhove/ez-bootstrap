@@ -15,15 +15,21 @@ Simulation Results
 ========================================
 
 Coverage:
-  Boundary: 95.5%  (should be ≈ 95%)
-  Drift:    94.8%  (should be ≈ 95%)
-  NDT:      96.0%  (should be ≈ 95%)
-  Total:    87.7%  (should be ≈ 86%)
+  Boundary: 95.3% (± 0.2% MCSE)  (should be ≈ 95%)
+  Drift:    94.8% (± 0.2% MCSE)  (should be ≈ 95%)
+  NDT:      94.7% (± 0.2% MCSE)  (should be ≈ 95%)
+  Total:    86.8% (± 0.3% MCSE)  (should be ≈ 86%)
+
+Bootstrap draw diagnostics:
+  Attempted: 10000000, Accepted: 10000000, Rejected: 0 (0.00% invalid)
+  acc_exact_0: 0, acc_exact_1: 0, var_nonpositive: 0
+  inverse_degenerate: 0, boundary_nonpositive: 0, ndt_negative: 0
+  rt_cov_invalid: 0
 
 Iteration timing statistics:
-  Mean:  0.16 ms
-  Std:   0.02 ms
-  Min:   0.15 ms
-  Max:   0.54 ms
-  Total: 3104.04 ms (includes overhead)
+  Mean:  0.29 ms
+  Std:   0.06 ms
+  Min:   0.24 ms
+  Max:   1.05 ms
+  Total: 4881.54 ms (includes overhead)
 

@@ -6,6 +6,113 @@
 
 #include "ezb_common.h"
 
+static int ezb_params_is_degenerate(Parameters params) {
+    return params.boundary == 0.0 && params.drift == 0.0 && params.ndt == 0.0;
+}
+
+int ezb_draw_is_valid(SummaryStats boot_stats, Parameters params) {
+    if (!isfinite(boot_stats.accuracy) || !isfinite(boot_stats.mean_rt) || !isfinite(boot_stats.var_rt)) {
+        return 0;
+    }
+    if (boot_stats.accuracy <= 0.0 || boot_stats.accuracy >= 1.0) return 0;
+    if (boot_stats.var_rt <= 0.0) return 0;
+    if (!isfinite(params.boundary) || !isfinite(params.drift) || !isfinite(params.ndt)) return 0;
+    if (ezb_params_is_degenerate(params)) return 0;
+    if (params.boundary <= 0.0) return 0;
+    return 1;
+}
+
+double ezb_coverage_mc_se(int covered, int n_repetitions) {
+    if (n_repetitions <= 0) return 0.0;
+    double p = (double)covered / n_repetitions;
+    return 100.0 * sqrt(p * (1.0 - p) / n_repetitions);
+}
+
+static double ez_horner_eval(const double *coeffs, int n_coeffs, double x) {
+    double acc = coeffs[n_coeffs - 1];
+    for (int i = n_coeffs - 2; i >= 0; i--) {
+        acc = acc * x + coeffs[i];
+    }
+    return acc;
+}
+
+/*
+ * Dimensionless even moment kernels for the unbiased Wiener decision time
+ * with argument q = a * |v| / 2 (unit within-trial diffusion sigma = 1):
+ *   g1(q) = tanh(q) / q
+ *   g2(q) = (tanh(q) - q * sech^2(q)) / q^3
+ *   g3(q) = (3*tanh(q) - 3*q*sech^2(q) - 2*q^2*tanh(q)*sech^2(q)) / q^5
+ *   g4(q) = (15*tanh(q) - 15*q*sech^2(q) - 12*q^2*tanh(q)*sech^2(q)
+ *            - 4*q^3*sech^2(q) + 6*q^3*sech^4(q)) / q^7
+ *
+ * Uses exact 10-term Maclaurin series in q^2 for |q| < 0.25 (avoiding
+ * cancellation near q = 0) and overflow-safe exp(-2|q|) forms for |q| >= 0.25.
+ */
+static void ez_dt_kernels(double q_abs, double *g1_out, double *g2_out,
+                          double *g3_out, double *g4_out) {
+    static const double g1_coeffs[10] = {
+         1.00000000000000000e+00, -3.33333333333333315e-01,
+         1.33333333333333331e-01, -5.39682539682539708e-02,
+         2.18694885361552030e-02, -8.86323552990219733e-03,
+         3.59212803657248114e-03, -1.45583438705131833e-03,
+         5.90027440945585947e-04, -2.39129114243552478e-04
+    };
+    static const double g2_coeffs[10] = {
+         6.66666666666666630e-01, -5.33333333333333326e-01,
+         3.23809523809523825e-01, -1.74955908289241624e-01,
+         8.86323552990219699e-02, -4.31055364388697737e-02,
+         2.03816814187184545e-02, -9.44043905512937515e-03,
+         4.30432405638394439e-03, -1.93830759138589014e-03
+    };
+    static const double g3_coeffs[10] = {
+         1.06666666666666665e+00, -1.29523809523809530e+00,
+         1.04973544973544963e+00, -7.09058842392175759e-01,
+         4.31055364388697737e-01, -2.44580177024621481e-01,
+         1.32166146771811266e-01, -6.88691849021431102e-02,
+         3.48895366449460190e-02, -1.72824625086594082e-02
+    };
+    static const double g4_coeffs[10] = {
+         2.59047619047619060e+00, -4.19894179894179853e+00,
+         4.25435305435305455e+00, -3.44844291510958190e+00,
+         2.44580177024621470e+00, -1.58599376126173519e+00,
+         9.64168588630003653e-01, -5.58232586319136304e-01,
+         3.11084325155869312e-01, -1.68103637532113881e-01
+    };
+
+    if (q_abs < 0.25) {
+        double q2 = q_abs * q_abs;
+        if (g1_out) *g1_out = ez_horner_eval(g1_coeffs, 10, q2);
+        if (g2_out) *g2_out = ez_horner_eval(g2_coeffs, 10, q2);
+        if (g3_out) *g3_out = ez_horner_eval(g3_coeffs, 10, q2);
+        if (g4_out) *g4_out = ez_horner_eval(g4_coeffs, 10, q2);
+        return;
+    }
+
+    double e = exp(-2.0 * q_abs);
+    double op = 1.0 + e;
+    double H = (1.0 - e) / op;
+    double S = 4.0 * e / (op * op);
+    double inv_q = 1.0 / q_abs;
+    double inv_q2 = inv_q * inv_q;
+    double inv_q3 = inv_q2 * inv_q;
+
+    double qS = (S == 0.0) ? 0.0 : q_abs * S;
+    if (g1_out) *g1_out = H * inv_q;
+    if (g2_out) *g2_out = (H - qS) * inv_q3;
+
+    if (g3_out || g4_out) {
+        double q2HS = (S == 0.0) ? 0.0 : q_abs * q_abs * H * S;
+        double inv_q5 = inv_q3 * inv_q2;
+        if (g3_out) *g3_out = (3.0 * H - 3.0 * qS - 2.0 * q2HS) * inv_q5;
+        if (g4_out) {
+            double q3S = (S == 0.0) ? 0.0 : q_abs * q_abs * q_abs * S;
+            double q3S2 = q3S * S;
+            double inv_q7 = inv_q5 * inv_q2;
+            *g4_out = (15.0 * H - 15.0 * qS - 12.0 * q2HS - 4.0 * q3S + 6.0 * q3S2) * inv_q7;
+        }
+    }
+}
+
 /* EZ inverse equations: transform summary statistics to parameters */
 Parameters ez_inverse(SummaryStats stats) {
     Parameters params = {0.0, 0.0, 0.0};
@@ -13,74 +120,43 @@ Parameters ez_inverse(SummaryStats stats) {
     double m = stats.mean_rt;
     double s2 = stats.var_rt;
     int n = stats.n;
-    
-    /* Handle edge cases */
+
     if (p <= 0.0 || p >= 1.0 || s2 <= 0.0 || n <= 0) {
         return params;
     }
-    
-    /* Compute logit */
-    double logit = log(p / (1.0 - p));
-    double y = logit;
-    
-    /* Compute numerator for drift */
-    double numerator = y * (p * p * y - p * y + p - 0.5);
-    
-    if (numerator <= 0.0 || s2 <= 0.0) {
-        return params;
-    }
-    
-    /* Drift rate */
-    int sign = (p > 0.5) ? 1 : -1;
-    double drift = sign * pow(numerator / s2, 0.25);
-    
-    if (fabs(drift) < 1e-9) {
-        params.boundary = 1.0;
-        params.drift = 0.0;
-        params.ndt = m;
-        return params;
-    }
-    
-    /* Boundary separation */
-    double boundary = fabs(y / drift);
-    
-    /* Non-decision time */
-    double exp_term = exp(-drift * boundary);
-    double ndt = m - (boundary / (2.0 * drift)) * ((1.0 - exp_term) / (1.0 + exp_term));
-    
-    params.boundary = boundary;
-    params.drift = drift;
-    params.ndt = ndt;
-    
+
+    double q = (fabs(p - 0.5) < 0.25) ? atanh(2.0 * p - 1.0) : 0.5 * log(p / (1.0 - p));
+    double g1, g2;
+    ez_dt_kernels(fabs(q), &g1, &g2, NULL, NULL);
+
+    double half_a = pow(s2 / g2, 0.25);
+    params.boundary = 2.0 * half_a;
+    params.drift = q / half_a;
+    params.ndt = m - half_a * half_a * g1;
     return params;
 }
 
-/* Forward equations: transform parameters to moments */
 SummaryStats ez_forward(Parameters params) {
     SummaryStats moments = {0.0, 0.0, 0.0, 0};
-    
+
     if (params.boundary <= 0.0) {
         return moments;
     }
-    
-    if (fabs(params.drift) < 1e-9) {
-        /* Special case: drift = 0 */
-        moments.accuracy = 0.5;
-        moments.mean_rt = params.ndt + params.boundary;
-        moments.var_rt = params.boundary * params.boundary;
-        return moments;
-    }
-    
-    double y = exp(-params.boundary * params.drift);
-    moments.accuracy = 1.0 / (y + 1.0);
-    moments.mean_rt = params.ndt + (params.boundary / (2.0 * params.drift)) * ((1.0 - y) / (1.0 + y));
-    
-    double numerator = 1.0 - 2.0 * params.boundary * params.drift * y - y * y;
-    double denominator = (y + 1.0) * (y + 1.0);
-    moments.var_rt = (params.boundary / (2.0 * params.drift * params.drift * params.drift)) * (numerator / denominator);
-    
+
+    double half_a = 0.5 * params.boundary;
+    double av = params.boundary * params.drift;
+    moments.accuracy = (av >= 0.0) ? (1.0 / (1.0 + exp(-av))) : (exp(av) / (1.0 + exp(av)));
+
+    double g1, g2;
+    ez_dt_kernels(fabs(half_a * params.drift), &g1, &g2, NULL, NULL);
+
+    double half_a2 = half_a * half_a;
+    moments.mean_rt = params.ndt + half_a2 * g1;
+    moments.var_rt = half_a2 * half_a2 * g2;
+
     return moments;
 }
+
 
 /* Sample observations from moments using GSL */
 SummaryStats sample_observations(SummaryStats moments, int sample_size, const gsl_rng *r) {
@@ -138,14 +214,21 @@ BootstrapResults bootstrap(SummaryStats observed, int n_bootstrap, const gsl_rng
         exit(1);
     }
     
-    for (int i = 0; i < n_bootstrap; i++) {
+    /* Reject a draw that is not invertible. A negative non-decision time is kept. */
+    int accepted = 0;
+    int attempts = 0;
+    int max_attempts = n_bootstrap * 20;
+    while (accepted < n_bootstrap && attempts < max_attempts) {
+        attempts++;
         SummaryStats boot_stats = sample_bootstrap_stats(observed, r);
         Parameters params = ez_inverse(boot_stats);
-        results.boundary[i] = params.boundary;
-        results.drift[i] = params.drift;
-        results.ndt[i] = params.ndt;
+        if (!ezb_draw_is_valid(boot_stats, params)) continue;
+        results.boundary[accepted] = params.boundary;
+        results.drift[accepted] = params.drift;
+        results.ndt[accepted] = params.ndt;
+        accepted++;
     }
-    
+    results.n_samples = accepted;
     return results;
 }
 
@@ -252,6 +335,7 @@ static void compute_intervals(BootstrapResults results,
 
 /* Check if true parameters are within estimated intervals */
 int check_coverage(Parameters true_params, BootstrapResults results) {
+    if (results.n_samples <= 0) return 0;
     double boundary_lower, boundary_upper;
     double drift_lower, drift_upper;
     double ndt_lower, ndt_upper;

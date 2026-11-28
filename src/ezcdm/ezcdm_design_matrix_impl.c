@@ -250,8 +250,7 @@ CDMBetaWeights* cdm_design_matrix_estimate_weights(CDMDesignMatrix *dm, CDMParam
     /* Validate parameters before using them */
     for (int i = 0; i < n_conditions; i++) {
         /* Check for invalid parameters */
-        if (params[i].drift_mag <= 0.0 || params[i].boundary_radius <= 0.0 || 
-            params[i].ndt < 0.0) {
+        if (params[i].drift_mag <= 0.0 || params[i].boundary_radius <= 0.0) {
             /* Invalid parameters - return NULL */
             cdm_beta_weights_free(bw);
             gsl_vector_free(drift_angle_vec);

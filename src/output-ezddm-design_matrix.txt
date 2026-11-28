@@ -19,22 +19,27 @@ Simulation Results
 
 Coverage (should be ≈ 95%):
 Boundary weights:
-  Weight 1: 95.7%
-  Weight 2: 94.9%
-  Weight 3: 96.6%
+  Weight 1: 94.7% (± 0.2% MCSE)
+  Weight 2: 95.0% (± 0.2% MCSE)
+  Weight 3: 94.0% (± 0.2% MCSE)
 Drift weights:
-  Weight 1: 94.6%
-  Weight 2: 94.2%
-  Weight 3: 98.0%
+  Weight 1: 95.2% (± 0.2% MCSE)
+  Weight 2: 93.9% (± 0.2% MCSE)
+  Weight 3: 93.5% (± 0.2% MCSE)
 NDT weights:
-  Weight 1: 96.2%
-  Weight 2: 94.3%
-  Weight 3: 94.7%
+  Weight 1: 94.7% (± 0.2% MCSE)
+  Weight 2: 94.3% (± 0.2% MCSE)
+  Weight 3: 95.0% (± 0.2% MCSE)
+
+Bootstrap draw diagnostics:
+  Attempted: 40188370, Accepted: 40124288, Rejected: 64082 (0.16% invalid)
+  acc_exact_0: 0, acc_exact_1: 64082, var_nonpositive: 0
+  inverse_degenerate: 64082, boundary_nonpositive: 64082, ndt_negative: 0
 
 Iteration timing statistics:
-  Mean:  0.96 ms
-  Std:   0.11 ms
-  Min:   0.82 ms
-  Max:   1.95 ms
-  Total: 14505.11 ms (includes overhead)
+  Mean:  1.63 ms
+  Std:   0.21 ms
+  Min:   1.36 ms
+  Max:   15.72 ms
+  Total: 23032.99 ms (includes overhead)
 

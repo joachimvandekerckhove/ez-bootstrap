@@ -48,25 +48,32 @@ BetaWeights** ezb_design_matrix_bootstrap(SummaryStats *observations, int n_cond
     }
     
     /* Bootstrap loop */
-    for (int b = 0; b < n_bootstrap; b++) {
-        /* Resample observations */
-        SummaryStats *boot_obs = malloc(n_conditions * sizeof(SummaryStats));
+    int accepted = 0;
+    int attempts = 0;
+    int max_attempts = n_bootstrap * 20;
+    SummaryStats *boot_obs = malloc(n_conditions * sizeof(SummaryStats));
+    Parameters *boot_params = malloc(n_conditions * sizeof(Parameters));
+    while (accepted < n_bootstrap && attempts < max_attempts) {
+        attempts++;
+        int valid = 1;
         for (int i = 0; i < n_conditions; i++) {
             boot_obs[i] = sample_bootstrap_stats(observations[i], r);
-        }
-        
-        /* Get parameters from resampled observations */
-        Parameters *boot_params = malloc(n_conditions * sizeof(Parameters));
-        for (int i = 0; i < n_conditions; i++) {
             boot_params[i] = ez_inverse(boot_obs[i]);
+            if (!ezb_draw_is_valid(boot_obs[i], boot_params[i])) {
+                valid = 0;
+                break;
+            }
         }
-        
-        /* Estimate beta weights */
-        bw_list[b] = design_matrix_estimate_weights(dm, boot_params, n_conditions);
-        
-        free(boot_obs);
-        free(boot_params);
+        if (!valid) continue;
+        bw_list[accepted] = design_matrix_estimate_weights(dm, boot_params, n_conditions);
+        if (bw_list[accepted] == NULL) continue;
+        accepted++;
     }
+    while (accepted < n_bootstrap) {
+        bw_list[accepted++] = NULL;
+    }
+    free(boot_obs);
+    free(boot_params);
     
     free(params);
     return bw_list;
@@ -362,18 +369,21 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
     printf("Coverage (should be ≈ 95%%):\n");
     printf("Boundary weights:\n");
     for (int i = 0; i < n_boundary_weights; i++) {
-        printf("  Weight %d: %.1f%%\n", i + 1, 
-               100.0 * boundary_coverage[i] / n_repetitions);
+        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+               100.0 * boundary_coverage[i] / n_repetitions,
+               ezb_coverage_mc_se(boundary_coverage[i], n_repetitions));
     }
     printf("Drift weights:\n");
     for (int i = 0; i < n_drift_weights; i++) {
-        printf("  Weight %d: %.1f%%\n", i + 1, 
-               100.0 * drift_coverage[i] / n_repetitions);
+        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+               100.0 * drift_coverage[i] / n_repetitions,
+               ezb_coverage_mc_se(drift_coverage[i], n_repetitions));
     }
     printf("NDT weights:\n");
     for (int i = 0; i < n_ndt_weights; i++) {
-        printf("  Weight %d: %.1f%%\n", i + 1, 
-               100.0 * ndt_coverage[i] / n_repetitions);
+        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+               100.0 * ndt_coverage[i] / n_repetitions,
+               ezb_coverage_mc_se(ndt_coverage[i], n_repetitions));
     }
     
     /* Timing statistics */

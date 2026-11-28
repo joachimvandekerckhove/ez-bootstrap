@@ -58,6 +58,19 @@ void print_cdm_summary(CDMBootstrapResults results);
 void free_cdm_bootstrap_results(CDMBootstrapResults results);
 int check_cdm_coverage(CDMParameters true_params, CDMBootstrapResults results);
 
+static inline double ezcdm_coverage_mc_se(int covered, int n_repetitions) {
+    if (n_repetitions <= 0) return 0.0;
+    double p = (double)covered / (double)n_repetitions;
+    return 100.0 * sqrt(p * (1.0 - p) / (double)n_repetitions);
+}
+
+/* Circular drift-angle utilities */
+void ezcdm_normalize_angle(double *angle);
+double ezcdm_angle_diff(double a, double b);
+int ezcdm_angle_in_interval(double angle, double lower, double upper);
+void ezcdm_circular_percentile_interval(const double *angles, int n, double reference,
+                                        double *lower, double *upper);
+
 /* Helper function to solve for kappa from R = I1(kappa)/I0(kappa) */
 double solve_kappa_from_R(double R);
 

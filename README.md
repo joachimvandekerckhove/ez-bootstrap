@@ -14,7 +14,18 @@ This repository contains a high-performance C implementation of the computationa
   - See `tex/README.md` for compilation instructions
 - **`run_simulations.sh`**: Script to run simulation studies
 
-## Quick Start
+## Reproducing the calibration studies
+
+From the repository root:
+
+```bash
+./scripts/sbc_ezddm_single.sh
+./scripts/sbc_ezddm_design.sh
+./scripts/sbc_ezcdm_single.sh
+./scripts/sbc_ezcdm_design.sh
+```
+
+Each script builds its executable and runs 10,000 repetitions with `n = 100`, `B = 1000`, and seed 1. Override `REPS` and `BOOTSTRAP` for a shorter check. `./run_all.sh` runs these four studies.
 
 ### Building
 

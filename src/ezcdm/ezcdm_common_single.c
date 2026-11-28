@@ -6,6 +6,58 @@
 
 #include "ezcdm_common.h"
 
+#define CDM_MAX_KAPPA 700.0
+
+void ezcdm_normalize_angle(double *angle) {
+    if (angle == NULL) return;
+    while (*angle <= -M_PI) *angle += 2.0 * M_PI;
+    while (*angle > M_PI) *angle -= 2.0 * M_PI;
+}
+
+double ezcdm_angle_diff(double a, double b) {
+    double diff = a - b;
+    ezcdm_normalize_angle(&diff);
+    return diff;
+}
+
+int ezcdm_angle_in_interval(double angle, double lower, double upper) {
+    ezcdm_normalize_angle(&angle);
+    ezcdm_normalize_angle(&lower);
+    ezcdm_normalize_angle(&upper);
+
+    if (lower <= upper) {
+        return angle >= lower && angle <= upper;
+    }
+    return angle >= lower || angle <= upper;
+}
+
+void ezcdm_circular_percentile_interval(const double *angles, int n, double reference,
+                                        double *lower, double *upper) {
+    if (angles == NULL || n <= 0 || lower == NULL || upper == NULL) return;
+
+    double *rotated = malloc(n * sizeof(double));
+    if (!rotated) {
+        fprintf(stderr, "Error: Memory allocation failed\n");
+        exit(1);
+    }
+
+    for (int i = 0; i < n; i++) {
+        rotated[i] = ezcdm_angle_diff(angles[i], reference);
+    }
+
+    gsl_sort(rotated, 1, n);
+
+    int idx_025 = (int)(0.025 * (n - 1));
+    int idx_975 = (int)(0.975 * (n - 1));
+
+    *lower = reference + rotated[idx_025];
+    *upper = reference + rotated[idx_975];
+    ezcdm_normalize_angle(lower);
+    ezcdm_normalize_angle(upper);
+
+    free(rotated);
+}
+
 /* Helper function to compute R = I1(kappa)/I0(kappa) using Taylor expansions for small kappa */
 static double compute_R_from_kappa_taylor(double kappa) {
     if (kappa < 1e-6) {
@@ -24,6 +76,9 @@ static double compute_R_from_kappa_taylor(double kappa) {
         double I1_approx = kappa / 2.0 + kappa * k2 / 16.0;
         return I1_approx / I0_approx;
     }
+    if (kappa > CDM_MAX_KAPPA) {
+        return 1.0 - 1.0 / (2.0 * kappa);
+    }
     /* For larger kappa, use GSL Bessel functions */
     double I0 = gsl_sf_bessel_I0(kappa);
     double I1 = gsl_sf_bessel_I1(kappa);
@@ -34,8 +89,8 @@ static double compute_R_from_kappa_taylor(double kappa) {
 }
 
 /* Helper function to solve for kappa from R = I1(kappa)/I0(kappa)
- * Uses Fisher's piecewise approximation (Fisher, 1993, p. 88)
- * with Taylor expansion for very small R
+ * Uses Banerjee et al. (2005) initial approximation followed by one
+ * Newton-Raphson step (Qarehdaghi & Rad, 2024), capped at CDM_MAX_KAPPA.
  */
 double solve_kappa_from_R(double R) {
     if (R <= 0.0 || R >= 1.0) {
@@ -55,9 +110,13 @@ double solve_kappa_from_R(double R) {
     if (kappa_0 <= 0.0 || kappa_0 != kappa_0 || kappa_0 > 1e10) {  /* Check for NaN/inf */
         /* Fallback for R very close to 1 */
         if (R > 0.99) {
-            return 100.0;  /* Large kappa for R near 1 */
+            return CDM_MAX_KAPPA;
         }
         kappa_0 = 2.0 * R;  /* Simple approximation for very small R */
+    }
+
+    if (kappa_0 > CDM_MAX_KAPPA) {
+        return CDM_MAX_KAPPA;
     }
     
     /* Step 2: One Newton-Raphson iteration
@@ -88,11 +147,11 @@ double solve_kappa_from_R(double R) {
     double kappa_1 = kappa_0 - numerator / denominator;
     
     /* Validate result */
-    if (kappa_1 <= 0.0 || kappa_1 != kappa_1 || kappa_1 > 1e10) {  /* Check for NaN/inf */
-        return kappa_0;  /* Return initial approximation if Newton-Raphson fails */
+    if (kappa_1 <= 0.0 || kappa_1 != kappa_1 || kappa_1 > 1e10) {
+        return kappa_0 > CDM_MAX_KAPPA ? CDM_MAX_KAPPA : kappa_0;
     }
     
-    return kappa_1;
+    return kappa_1 > CDM_MAX_KAPPA ? CDM_MAX_KAPPA : kappa_1;
 }
 
 /* EZ-CDM forward equations: transform parameters to summary statistics */
@@ -122,11 +181,11 @@ CDMSummaryStats ezcdm_forward(CDMParameters params) {
     /* MRT = ndt + (boundary_radius/drift_mag) * R */
     moments.mrt = params.ndt + (params.boundary_radius / params.drift_mag) * R;
     
-    /* VRT = (boundary_radius^2/drift_mag^2) * R^2 + (2*boundary_radius/drift_mag^3) * R - boundary_radius^2 */
+    /* VRT = (a^2/v^2) R^2 + (2a/v^3) R - a^2/v^2 */
     double r_over_mu = params.boundary_radius / params.drift_mag;
     double r_over_mu_sq = r_over_mu * r_over_mu;
-    double r_over_mu_cubed = r_over_mu_sq / params.drift_mag;
-    moments.vrt = r_over_mu_sq * R * R + 2.0 * r_over_mu_cubed * R - params.boundary_radius * params.boundary_radius;
+    double a_over_v_cubed = r_over_mu / (params.drift_mag * params.drift_mag);
+    moments.vrt = r_over_mu_sq * R * R + 2.0 * a_over_v_cubed * R - r_over_mu_sq;
     
     /* Check if VRT is valid (must be positive for a variance) */
     if (moments.vrt <= 0.0) {
@@ -149,210 +208,144 @@ CDMParameters ezcdm_inverse(CDMSummaryStats stats) {
     int n = stats.n;
     
     /* Handle edge cases */
-    if (vca < 0.0 || vca > 1.0 || vrt <= 0.0 || n <= 0) {
+    if (!isfinite(mca) || !isfinite(vca) || !isfinite(mrt) || !isfinite(vrt) ||
+        vca <= 0.0 || vca >= 1.0 || mrt <= 0.0 || vrt <= 0.0 || n <= 0) {
         return params;
     }
-    
+
     /* Step 1: drift_angle = MCA (direct) */
-    params.drift_angle = mca;
-    
+    double drift_angle = mca;
+    ezcdm_normalize_angle(&drift_angle);
+
     /* Step 2: R = 1 - VCA */
     double R = 1.0 - vca;
-    
     if (R <= 0.0 || R >= 1.0) {
-        return params;  /* Invalid R */
-    }
-    
-    /* Step 3: Solve R = I1(kappa)/I0(kappa) for kappa */
-    double kappa = solve_kappa_from_R(R);
-    
-    if (kappa <= 0.0) {
-        return params;  /* Failed to solve for kappa */
-    }
-    
-    /* Step 4: Solve for drift_mag using PDF inverse equation
-     * From forward: VRT = (a²/v²) R² + (2a/v³) R - a²/v²
-     * where a = boundary_radius, v = drift_mag, κ = av
-     * 
-     * Substituting a = κ/v and rearranging:
-     * VRT = (κ²/v⁴) R² + (2κ/v⁴) R - κ²/v⁴
-     * VRT · v⁴ = κ² R² + 2κ R - κ²
-     * v⁴ = (κ² R² + 2κ R - κ²) / VRT
-     * v = [(κ² R² + 2κ R - κ²) / VRT]^(1/4)
-     */
-    if (vrt <= 0.0) {
         return params;
     }
-    
+
+    /* Step 3: Solve R = I1(kappa)/I0(kappa) for kappa */
+    double kappa = solve_kappa_from_R(R);
+    if (kappa <= 0.0 || !isfinite(kappa)) {
+        return params;
+    }
+
+    /* Step 4: Solve for drift_mag = [(kappa^2 R^2 + 2 kappa R - kappa^2) / VRT]^(1/4) */
     double kappa_sq = kappa * kappa;
     double R_sq = R * R;
-    
-    /* Compute v⁴ = (κ² R² + 2κ R - κ²) / VRT */
     double numerator = kappa_sq * R_sq + 2.0 * kappa * R - kappa_sq;
-    
-    if (numerator <= 0.0) {
-        return params;  /* Invalid numerator */
+    if (numerator <= 0.0 || !isfinite(numerator)) {
+        return params;
     }
-    
+
     double v_4 = numerator / vrt;
-    
-    if (v_4 <= 0.0) {
-        return params;  /* Invalid v⁴ */
+    if (v_4 <= 0.0 || !isfinite(v_4)) {
+        return params;
     }
-    
-    /* Compute v = (v⁴)^(1/4) = sqrt(sqrt(v⁴)) */
-    params.drift_mag = sqrt(sqrt(v_4));
-    
-    /* Additional check: if drift_mag is too small or too large, it's likely invalid */
-    if (params.drift_mag < 1e-4 || params.drift_mag > 50.0) {
-        return params;  /* Invalid drift magnitude */
+
+    double drift_mag = sqrt(sqrt(v_4));
+    if (drift_mag <= 0.0 || !isfinite(drift_mag)) {
+        return params;
     }
-    
+
     /* Step 5: boundary_radius = kappa / drift_mag */
-    if (params.drift_mag <= 0.0) {
-        return params;  /* Invalid drift magnitude */
+    double boundary_radius = kappa / drift_mag;
+    if (boundary_radius <= 0.0 || !isfinite(boundary_radius)) {
+        return params;
     }
-    params.boundary_radius = kappa / params.drift_mag;
-    
-    /* Additional check: boundary_radius should be positive and reasonable */
-    if (params.boundary_radius <= 0.0 || params.boundary_radius > 50.0) {
-        return params;  /* Invalid boundary radius */
-    }
-    
-    /* Step 6: ndt = MRT - (boundary_radius/drift_mag) * R */
-    /* Use Taylor expansion for R if kappa is small */
+
+    /* Step 6: ndt = MRT - (boundary_radius/drift_mag) * R (may be negative under misspecification) */
     double R_for_ndt = (kappa < 1e-3) ? compute_R_from_kappa_taylor(kappa) : R;
-    double ndt_term = (params.boundary_radius / params.drift_mag) * R_for_ndt;
-    
-    /* Check if the subtraction would produce invalid result */
-    if (ndt_term > mrt || ndt_term < 0.0) {
-        return params;  /* Invalid computation */
+    double ndt_term = (boundary_radius / drift_mag) * R_for_ndt;
+    if (ndt_term < 0.0 || !isfinite(ndt_term)) {
+        return params;
     }
-    
-    params.ndt = mrt - ndt_term;
-    
-    /* Check: ndt should be non-negative and reasonable */
-    if (params.ndt < 0.0 || params.ndt > 5.0) {
-        return params;  /* Invalid NDT */
+
+    double ndt = mrt - ndt_term;
+    if (!isfinite(ndt)) {
+        return params;
     }
-    
+
+    params.drift_angle = drift_angle;
+    params.drift_mag = drift_mag;
+    params.boundary_radius = boundary_radius;
+    params.ndt = ndt;
     return params;
 }
 
-/* Sample observations from moments using GSL */
+/* Sample observations from moments using GSL (reject/resample out-of-domain draws) */
 CDMSummaryStats sample_cdm_observations(CDMSummaryStats moments, int sample_size, const gsl_rng *r) {
-    CDMSummaryStats obs;
-    obs.n = sample_size;
-    
-    /* For MCA: Normal(θ, 1/(N×κ×A₁(κ))) where A₁(κ) = I₁(κ)/I₀(κ)
-     * We need to compute kappa from the moments. Since we have VCA, we can get R = 1-VCA,
-     * then solve for kappa. However, for sampling we need the true kappa.
-     * For now, we'll approximate using the observed VCA to estimate kappa.
-     */
+    CDMSummaryStats obs = {0.0, -1.0, -1.0, -1.0, sample_size};
     double R_obs = 1.0 - moments.vca;
     double kappa_est = solve_kappa_from_R(R_obs);
-    double A1 = 0.0;
-    if (kappa_est > 0.0) {
-        A1 = compute_R_from_kappa_taylor(kappa_est);
+    double A1 = (kappa_est > 0.0) ? compute_R_from_kappa_taylor(kappa_est) : 0.0;
+
+    if (sample_size <= 0 || R_obs <= 0.0 || R_obs >= 1.0 || kappa_est <= 0.0 || A1 <= 0.0 ||
+        moments.mrt <= 0.0 || moments.vrt <= 0.0) {
+        return obs;
     }
-    
-    /* Sample MCA from normal */
+
     double mca_var = 1.0 / (sample_size * kappa_est * A1);
-    if (mca_var <= 0.0 || kappa_est <= 0.0 || A1 <= 0.0) {
-        mca_var = 0.01;  /* Fallback for edge cases */
-    }
-    obs.mca = gsl_ran_gaussian(r, sqrt(mca_var)) + moments.mca;
-    /* Wrap to [-π, π] */
-    while (obs.mca > M_PI) obs.mca -= 2.0 * M_PI;
-    while (obs.mca < -M_PI) obs.mca += 2.0 * M_PI;
-    
-    /* For VCA: Normal(1-A₁(κ), (1-A₁(κ)²)/N) */
     double vca_mean = 1.0 - A1;
     double vca_var = (1.0 - A1 * A1) / sample_size;
-    if (vca_var <= 0.0) {
-        vca_var = 0.001;  /* Fallback */
+    double mrt_var = moments.vrt / sample_size;
+    double vrt_var = (2.0 * moments.vrt * moments.vrt) / sample_size;
+
+    if (mca_var <= 0.0 || vca_var <= 0.0 || mrt_var <= 0.0 || vrt_var <= 0.0) {
+        return obs;
     }
-    obs.vca = gsl_ran_gaussian(r, sqrt(vca_var)) + vca_mean;
-    /* Clamp to [0, 1] */
-    if (obs.vca < 0.0) obs.vca = 0.0;
-    if (obs.vca > 1.0) obs.vca = 1.0;
-    
-    /* For MRT: Normal(E[T], Var(T)/N) via CLT */
-    double mrt_std = sqrt(moments.vrt / sample_size);
-    obs.mrt = gsl_ran_gaussian(r, mrt_std) + moments.mrt;
-    if (obs.mrt < 0.0) obs.mrt = 0.0;  /* RT must be positive */
-    
-    /* For VRT: Normal(Var(T), (μ₄-Var(T)²)/N) via CLT
-     * We approximate μ₄ ≈ 3*Var(T)² for normal distribution
-     */
-    double vrt_mean = moments.vrt;
-    double vrt_var = (2.0 * moments.vrt * moments.vrt) / sample_size;  /* Approximate */
-    if (vrt_var <= 0.0) {
-        vrt_var = 0.001;  /* Fallback */
+
+    for (int attempt = 0; attempt < 1000; attempt++) {
+        obs.mca = gsl_ran_gaussian(r, sqrt(mca_var)) + moments.mca;
+        ezcdm_normalize_angle(&obs.mca);
+        obs.vca = gsl_ran_gaussian(r, sqrt(vca_var)) + vca_mean;
+        obs.mrt = gsl_ran_gaussian(r, sqrt(mrt_var)) + moments.mrt;
+        obs.vrt = gsl_ran_gaussian(r, sqrt(vrt_var)) + moments.vrt;
+        obs.n = sample_size;
+
+        if (obs.vca > 0.0 && obs.vca < 1.0 && obs.mrt > 0.0 && obs.vrt > 0.0) {
+            return obs;
+        }
     }
-    obs.vrt = gsl_ran_gaussian(r, sqrt(vrt_var)) + vrt_mean;
-    if (obs.vrt <= 0.0) obs.vrt = 0.001;  /* Variance must be positive */
-    
+
     return obs;
 }
 
-/* Sample bootstrap summary statistics from their distributions using GSL */
+/* Sample bootstrap summary statistics from their asymptotic distributions (no silent clamping) */
 CDMSummaryStats sample_cdm_bootstrap_stats(CDMSummaryStats observed, const gsl_rng *r) {
-    CDMSummaryStats boot;
-    
-    /* Estimate kappa from observed VCA */
+    CDMSummaryStats boot = {0.0, -1.0, -1.0, -1.0, observed.n};
+
+    if (observed.n <= 0 || observed.vca <= 0.0 || observed.vca >= 1.0 ||
+        observed.mrt <= 0.0 || observed.vrt <= 0.0) {
+        return boot;
+    }
+
     double R_obs = 1.0 - observed.vca;
     double kappa_est = solve_kappa_from_R(R_obs);
-    double A1 = 0.0;
-    if (kappa_est > 0.0) {
-        double I0 = gsl_sf_bessel_I0(kappa_est);
-        double I1 = gsl_sf_bessel_I1(kappa_est);
-        if (I0 > 0.0) {
-            A1 = I1 / I0;
-        }
+    double A1 = (kappa_est > 0.0) ? compute_R_from_kappa_taylor(kappa_est) : 0.0;
+    if (kappa_est <= 0.0 || A1 <= 0.0) {
+        return boot;
     }
-    
-    /* Sample MCA from normal */
+
     double mca_var = 1.0 / (observed.n * kappa_est * A1);
-    if (mca_var <= 0.0 || kappa_est <= 0.0 || A1 <= 0.0) {
-        mca_var = 0.01;  /* Fallback */
-    }
-    boot.mca = gsl_ran_gaussian(r, sqrt(mca_var)) + observed.mca;
-    /* Wrap to [-π, π] */
-    while (boot.mca > M_PI) boot.mca -= 2.0 * M_PI;
-    while (boot.mca < -M_PI) boot.mca += 2.0 * M_PI;
-    
-    /* Sample VCA from normal */
     double vca_mean = 1.0 - A1;
     double vca_var = (1.0 - A1 * A1) / observed.n;
-    if (vca_var <= 0.0) {
-        vca_var = 0.001;  /* Fallback */
-    }
-    boot.vca = gsl_ran_gaussian(r, sqrt(vca_var)) + vca_mean;
-    /* Clamp to [0, 1] */
-    if (boot.vca < 0.0) boot.vca = 0.0;
-    if (boot.vca > 1.0) boot.vca = 1.0;
-    
-    /* Sample MRT from normal */
-    double mrt_std = sqrt(observed.vrt / observed.n);
-    boot.mrt = gsl_ran_gaussian(r, mrt_std) + observed.mrt;
-    if (boot.mrt < 0.0) boot.mrt = 0.0;
-    
-    /* Sample VRT from normal */
-    double vrt_mean = observed.vrt;
+    double mrt_var = observed.vrt / observed.n;
     double vrt_var = (2.0 * observed.vrt * observed.vrt) / observed.n;
-    if (vrt_var <= 0.0) {
-        vrt_var = 0.001;  /* Fallback */
+    if (mca_var <= 0.0 || vca_var <= 0.0 || mrt_var <= 0.0 || vrt_var <= 0.0) {
+        return boot;
     }
-    boot.vrt = gsl_ran_gaussian(r, sqrt(vrt_var)) + vrt_mean;
-    if (boot.vrt <= 0.0) boot.vrt = 0.001;
-    
+
+    boot.mca = gsl_ran_gaussian(r, sqrt(mca_var)) + observed.mca;
+    ezcdm_normalize_angle(&boot.mca);
+    boot.vca = gsl_ran_gaussian(r, sqrt(vca_var)) + vca_mean;
+    boot.mrt = gsl_ran_gaussian(r, sqrt(mrt_var)) + observed.mrt;
+    boot.vrt = gsl_ran_gaussian(r, sqrt(vrt_var)) + observed.vrt;
     boot.n = observed.n;
-    
+
     return boot;
 }
 
-/* Run bootstrap using GSL random number generator */
+/* Run bootstrap using GSL random number generator (harmonized 20*B rejection/resampling) */
 CDMBootstrapResults cdm_bootstrap(CDMSummaryStats observed, int n_bootstrap, const gsl_rng *r) {
     CDMBootstrapResults results;
     results.n_samples = n_bootstrap;
@@ -360,22 +353,38 @@ CDMBootstrapResults cdm_bootstrap(CDMSummaryStats observed, int n_bootstrap, con
     results.drift_mag = malloc(n_bootstrap * sizeof(double));
     results.boundary_radius = malloc(n_bootstrap * sizeof(double));
     results.ndt = malloc(n_bootstrap * sizeof(double));
-    
-    if (!results.drift_angle || !results.drift_mag || 
+
+    if (!results.drift_angle || !results.drift_mag ||
         !results.boundary_radius || !results.ndt) {
         fprintf(stderr, "Error: Memory allocation failed\n");
         exit(1);
     }
-    
-    for (int i = 0; i < n_bootstrap; i++) {
+
+    int accepted = 0;
+    int attempts = 0;
+    int max_attempts = n_bootstrap * 20;
+
+    while (accepted < n_bootstrap && attempts < max_attempts) {
+        attempts++;
         CDMSummaryStats boot_stats = sample_cdm_bootstrap_stats(observed, r);
+        if (boot_stats.vca <= 0.0 || boot_stats.vca >= 1.0 ||
+            boot_stats.mrt <= 0.0 || boot_stats.vrt <= 0.0) {
+            continue;
+        }
         CDMParameters params = ezcdm_inverse(boot_stats);
-        results.drift_angle[i] = params.drift_angle;
-        results.drift_mag[i] = params.drift_mag;
-        results.boundary_radius[i] = params.boundary_radius;
-        results.ndt[i] = params.ndt;
+        if (!isfinite(params.drift_angle) || !isfinite(params.drift_mag) ||
+            !isfinite(params.boundary_radius) || !isfinite(params.ndt) ||
+            params.drift_mag <= 0.0 || params.boundary_radius <= 0.0) {
+            continue;
+        }
+        results.drift_angle[accepted] = params.drift_angle;
+        results.drift_mag[accepted] = params.drift_mag;
+        results.boundary_radius[accepted] = params.boundary_radius;
+        results.ndt[accepted] = params.ndt;
+        accepted++;
     }
-    
+
+    results.n_samples = accepted;
     return results;
 }
 
@@ -462,33 +471,36 @@ static void compute_cdm_intervals(CDMBootstrapResults results,
                                   double *drift_mag_lower, double *drift_mag_upper,
                                   double *boundary_radius_lower, double *boundary_radius_upper,
                                   double *ndt_lower, double *ndt_upper) {
-    /* Create sorted copies */
-    double *drift_angle_sorted = malloc(results.n_samples * sizeof(double));
     double *drift_mag_sorted = malloc(results.n_samples * sizeof(double));
     double *boundary_radius_sorted = malloc(results.n_samples * sizeof(double));
     double *ndt_sorted = malloc(results.n_samples * sizeof(double));
     
-    if (!drift_angle_sorted || !drift_mag_sorted || 
-        !boundary_radius_sorted || !ndt_sorted) {
+    if (!drift_mag_sorted || !boundary_radius_sorted || !ndt_sorted) {
         fprintf(stderr, "Error: Memory allocation failed\n");
         exit(1);
     }
     
-    memcpy(drift_angle_sorted, results.drift_angle, results.n_samples * sizeof(double));
     memcpy(drift_mag_sorted, results.drift_mag, results.n_samples * sizeof(double));
     memcpy(boundary_radius_sorted, results.boundary_radius, results.n_samples * sizeof(double));
     memcpy(ndt_sorted, results.ndt, results.n_samples * sizeof(double));
     
-    gsl_sort(drift_angle_sorted, 1, results.n_samples);
     gsl_sort(drift_mag_sorted, 1, results.n_samples);
     gsl_sort(boundary_radius_sorted, 1, results.n_samples);
     gsl_sort(ndt_sorted, 1, results.n_samples);
     
     int idx_025 = (int)(0.025 * (results.n_samples - 1));
     int idx_975 = (int)(0.975 * (results.n_samples - 1));
-    
-    *drift_angle_lower = drift_angle_sorted[idx_025];
-    *drift_angle_upper = drift_angle_sorted[idx_975];
+
+    double sum_sin = 0.0;
+    double sum_cos = 0.0;
+    for (int i = 0; i < results.n_samples; i++) {
+        sum_sin += sin(results.drift_angle[i]);
+        sum_cos += cos(results.drift_angle[i]);
+    }
+    double drift_angle_ref = atan2(sum_sin, sum_cos);
+    ezcdm_circular_percentile_interval(results.drift_angle, results.n_samples, drift_angle_ref,
+                                     drift_angle_lower, drift_angle_upper);
+
     *drift_mag_lower = drift_mag_sorted[idx_025];
     *drift_mag_upper = drift_mag_sorted[idx_975];
     *boundary_radius_lower = boundary_radius_sorted[idx_025];
@@ -496,7 +508,6 @@ static void compute_cdm_intervals(CDMBootstrapResults results,
     *ndt_lower = ndt_sorted[idx_025];
     *ndt_upper = ndt_sorted[idx_975];
     
-    free(drift_angle_sorted);
     free(drift_mag_sorted);
     free(boundary_radius_sorted);
     free(ndt_sorted);
@@ -504,6 +515,9 @@ static void compute_cdm_intervals(CDMBootstrapResults results,
 
 /* Check if true parameters are within estimated intervals */
 int check_cdm_coverage(CDMParameters true_params, CDMBootstrapResults results) {
+    if (results.n_samples <= 0) {
+        return 0;
+    }
     double drift_angle_lower, drift_angle_upper;
     double drift_mag_lower, drift_mag_upper;
     double boundary_radius_lower, boundary_radius_upper;
@@ -514,8 +528,8 @@ int check_cdm_coverage(CDMParameters true_params, CDMBootstrapResults results) {
                          &boundary_radius_lower, &boundary_radius_upper,
                          &ndt_lower, &ndt_upper);
     
-    int drift_angle_covered = (drift_angle_lower <= true_params.drift_angle && 
-                                true_params.drift_angle <= drift_angle_upper);
+    int drift_angle_covered = ezcdm_angle_in_interval(true_params.drift_angle,
+                                                       drift_angle_lower, drift_angle_upper);
     int drift_mag_covered = (drift_mag_lower <= true_params.drift_mag && 
                             true_params.drift_mag <= drift_mag_upper);
     int boundary_radius_covered = (boundary_radius_lower <= true_params.boundary_radius && 
