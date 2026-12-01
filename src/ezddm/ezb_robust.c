@@ -141,7 +141,8 @@ static RobustRTCov robust_rt_cov(SummaryStats observed) {
 static SummaryStats sample_robust_stats(SummaryStats observed, RobustRTCov cov, const gsl_rng *r) {
     SummaryStats boot;
     unsigned int n_correct = gsl_ran_binomial(r, observed.accuracy, (unsigned int)observed.n);
-    boot.accuracy = (double)n_correct / observed.n;
+    /* Half a correct and half an error, so accuracy is never 0 or 1. */
+    boot.accuracy = (n_correct + 0.5) / (observed.n + 1.0);
     double z1 = gsl_ran_gaussian(r, 1.0);
     double z2 = gsl_ran_gaussian(r, 1.0);
     double y2 = cov.rho * z1 + sqrt(1.0 - cov.rho * cov.rho) * z2;

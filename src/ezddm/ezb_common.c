@@ -163,9 +163,9 @@ SummaryStats sample_observations(SummaryStats moments, int sample_size, const gs
     SummaryStats obs;
     obs.n = sample_size;
     
-    /* Sample accuracy from binomial */
+    /* Half a correct and half an error, so accuracy is never 0 or 1. */
     unsigned int n_correct = gsl_ran_binomial(r, moments.accuracy, (unsigned int)sample_size);
-    obs.accuracy = (double)n_correct / sample_size;
+    obs.accuracy = (n_correct + 0.5) / (sample_size + 1.0);
     
     /* Sample mean RT from normal */
     double mean_std = sqrt(moments.var_rt / sample_size);
@@ -273,7 +273,8 @@ static SummaryStats sample_bootstrap_stats_covariance(SummaryStats observed, con
     if (p >= 1.0) p = 1.0 - 1e-12;
 
     unsigned int n_correct = gsl_ran_binomial(r, p, (unsigned int)observed.n);
-    boot.accuracy = (double)n_correct / observed.n;
+    /* Half a correct and half an error, so accuracy is never 0 or 1. */
+    boot.accuracy = (n_correct + 0.5) / (observed.n + 1.0);
 
     if (observed.n < 2) {
         boot.mean_rt = observed.mean_rt;
@@ -297,9 +298,9 @@ static SummaryStats sample_bootstrap_stats_covariance(SummaryStats observed, con
 SummaryStats sample_bootstrap_stats(SummaryStats observed, const gsl_rng *r) {
     SummaryStats boot;
     
-    /* Sample accuracy from binomial using GSL */
+    /* Half a correct and half an error, so accuracy is never 0 or 1. */
     unsigned int n_correct = gsl_ran_binomial(r, observed.accuracy, (unsigned int)observed.n);
-    boot.accuracy = (double)n_correct / observed.n;
+    boot.accuracy = (n_correct + 0.5) / (observed.n + 1.0);
     
     /* Sample mean RT from normal using GSL */
     double mean_std = sqrt(observed.var_rt / observed.n);
