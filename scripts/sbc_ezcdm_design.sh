@@ -8,5 +8,6 @@ REPS="${REPS:-10000}"
 N="${N:-100}"
 BOOTSTRAP="${BOOTSTRAP:-1000}"
 SEED="${SEED:-1}"
+mkdir -p "$ROOT/results/calibration"
 ./ezcdm/ezcdm_design_matrix --simulation "$REPS" "$N" "$BOOTSTRAP" --seed "$SEED" \
-    | tee output-ezcdm-design_matrix.txt
+    | tee "$ROOT/results/calibration/output-ezcdm-design_matrix.txt"

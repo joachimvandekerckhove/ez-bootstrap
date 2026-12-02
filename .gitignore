@@ -330,6 +330,9 @@ results/logs/
 results/tables/sbc_cdm_design_matrix_large_n.csv
 results/tables/rejection_reasons.csv
 
+# Logs written beside the C sources
+src/output-*.txt
+
 # C build products (rebuild with make)
 *.o
 src/ezddm/ezb_single

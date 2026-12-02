@@ -48,7 +48,7 @@ Each script builds its own executable as needed. Draws use the GSL Mersenne Twis
 | Stress (`cdm_stress`)      | 2,000 repetitions, `B = 1000`, seed 1, `dt = 0.0005`                 |
 | Large `n`                  | `n` in {100, 500, 1000, 2000}, 2,000 repetitions, `B = 1000`, seed 1 |
 
-The six cross-model tables are already in `results/tables/`. The trials that produced them are in `data/ddm3/`, `data/ddm7/`, and `data/cdm/` (`cell_01.bin` through `cell_09.bin`). Stress trials are in `data/stress/`. Subsequent runs with the same header load those files and only repeat the bootstrap. Contamination is fast, so those scripts resimulate every repetition and do not keep a trial archive. Calibration and the large-`n` sweep draw summary statistics directly and have no trial files.
+Calibration transcripts are in `results/calibration/`. The six cross-model tables are already in `results/tables/`. The trials that produced them are in `data/ddm3/`, `data/ddm7/`, and `data/cdm/` (`cell_01.bin` through `cell_09.bin`). Stress trials are in `data/stress/`. Subsequent runs with the same header load those files and only repeat the bootstrap. Contamination is fast, so those scripts resimulate every repetition and do not keep a trial archive. Calibration and the large-`n` sweep draw summary statistics directly and have no trial files.
 
 `./run_simulations.sh` runs the two EZ-DDM calibration scripts. `./scripts/run_ezcdm_simulations.sh` runs the two EZ-CDM calibration scripts.
 
