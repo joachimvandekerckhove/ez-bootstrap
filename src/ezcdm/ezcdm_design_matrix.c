@@ -438,7 +438,7 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
         }
         
         for (int i = 0; i < n_drift_mag_weights; i++) {
-            gsl_sort(drift_mag_samples[i], 1, n_bootstrap);
+            gsl_sort(drift_mag_samples[i], 1, valid_samples);
             int idx_025 = (int)(0.025 * (valid_samples - 1));
             int idx_975 = (int)(0.975 * (valid_samples - 1));
             double lower = drift_mag_samples[i][idx_025];
@@ -449,7 +449,7 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
         }
         
         for (int i = 0; i < n_boundary_radius_weights; i++) {
-            gsl_sort(boundary_radius_samples[i], 1, n_bootstrap);
+            gsl_sort(boundary_radius_samples[i], 1, valid_samples);
             int idx_025 = (int)(0.025 * (valid_samples - 1));
             int idx_975 = (int)(0.975 * (valid_samples - 1));
             double lower = boundary_radius_samples[i][idx_025];
@@ -460,7 +460,7 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
         }
         
         for (int i = 0; i < n_ndt_weights; i++) {
-            gsl_sort(ndt_samples[i], 1, n_bootstrap);
+            gsl_sort(ndt_samples[i], 1, valid_samples);
             int idx_025 = (int)(0.025 * (valid_samples - 1));
             int idx_975 = (int)(0.975 * (valid_samples - 1));
             double lower = ndt_samples[i][idx_025];
