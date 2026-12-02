@@ -467,7 +467,7 @@ void free_cdm_bootstrap_results(CDMBootstrapResults results) {
     free(results.ndt);
 }
 
-/* Compute credible intervals from bootstrap results */
+/* Bootstrap intervals */
 static void compute_cdm_intervals(CDMBootstrapResults results, 
                                   double *drift_angle_lower, double *drift_angle_upper,
                                   double *drift_mag_lower, double *drift_mag_upper,

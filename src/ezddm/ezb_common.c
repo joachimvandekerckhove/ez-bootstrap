@@ -425,7 +425,7 @@ void free_bootstrap_results(BootstrapResults results) {
     free(results.ndt);
 }
 
-/* Compute credible intervals from bootstrap results */
+/* Bootstrap intervals */
 static void compute_intervals(BootstrapResults results, 
                               double *boundary_lower, double *boundary_upper,
                               double *drift_lower, double *drift_upper,

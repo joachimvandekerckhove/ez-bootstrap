@@ -1,6 +1,6 @@
 # LaTeX Paper Source
 
-This directory contains the LaTeX source files for the paper on the computationally efficient bootstrap method for EZ diffusion models.
+This directory is the initial submission. The revised manuscript is kept separately.
 
 ## Compilation
 

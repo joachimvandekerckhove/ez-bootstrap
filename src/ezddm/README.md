@@ -9,20 +9,18 @@ The implementation follows the same structure as the Python `ezas/qnd` implement
 - **`ezb_common.h` / `ezb_common.c`**: Shared structures and functions (forward/inverse equations, bootstrap, etc.)
 - **`ezb_single.c`**: Single-condition EZ bootstrap implementation
 - **`ezb_design_matrix.c`**: Design matrix EZ bootstrap implementation (simplified)
+- **`ezb_crossmodel.c`**: Trial-level three- and seven-parameter diffusion studies
+- **`ezb_robust.c`**: Contamination study
 - **`test_ezb.c`**: Test runner that executes all tests
-- **`run_simulations.c`**: Simulation runner that executes both simulation studies
 
 ## Building
 
-```bash
-make
-```
+The Makefile is in `src/`, not in this directory.
 
-This will build all executables:
-- `ezb_single`
-- `ezb_design_matrix`
-- `test_ezb`
-- `run_simulations`
+```bash
+cd ..
+make ezddm/ezb_single ezddm/ezb_design_matrix ezddm/ezb_crossmodel ezddm/ezb_robust ezddm/test_ezb
+```
 
 ## Usage
 
@@ -62,7 +60,7 @@ This will build all executables:
 ## Reproducible example of main simulations for the paper
 
 ```bash
-# Full simulation study (1000 repetitions) with fixed seed
+# Calibration studies, seed 1
 ./ezb_single --simulation 10000 100 1000 --seed 1
 ./ezb_design_matrix --simulation 10000 100 1000  --seed 1
 
@@ -70,10 +68,7 @@ This will build all executables:
 
 ## Seed Parameter
 
-Both simulation functions support a `--seed SEED` flag for reproducible results:
-- If `--seed` is not provided or seed is 0, a time-based seed is used (non-reproducible)
-- If `--seed` is provided with a non-zero value, that seed is used (reproducible)
-- The seed value is displayed in the simulation output
+`--seed` is passed to `gsl_rng_mt19937` as given, including 0. If the flag is omitted, the seed is 1. `GSL_RNG_TYPE` is not read. The seed is printed in the simulation output.
 
 ## Algorithm
 
@@ -81,12 +76,12 @@ The EZ Bootstrap procedure:
 
 1. **For each bootstrap repetition $b = 1, \ldots, B$:**
    - Sample bootstrap summary statistics $S^*_b$ from their known sampling distributions:
-     - $n\hat{p}^* \sim \text{Binomial}(n, \hat{p})$
+     - Accuracy is $(K + 1/2)/(n + 1)$, with $K \sim \text{Binomial}(n, \hat{p})$
      - $\hat{m}^* \sim \mathcal{N}(\hat{m}, \hat{s}^2/n)$
      - $\hat{s}^{2*} \sim \text{Gamma}((n-1)/2, 2\hat{s}^2/(n-1))$
    - Transform $S^*_b$ through the EZ inverse equations to obtain parameter estimates $\theta^*_b$
 
-2. **Aggregate** the bootstrap parameter estimates to compute means, standard deviations, and credible intervals
+2. **Aggregate** the bootstrap parameter estimates to compute means, standard deviations, and bootstrap intervals
 
 ## Dependencies
 
