@@ -413,11 +413,18 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
             continue;  /* Skip this repetition */
         }
         
-        /* Check coverage for each weight */
+        /* Check coverage for each weight. Center on the bootstrap mean, not the truth. */
         for (int i = 0; i < n_drift_angle_weights; i++) {
+            double sum_sin = 0.0;
+            double sum_cos = 0.0;
+            for (int k = 0; k < valid_samples; k++) {
+                sum_sin += sin(drift_angle_samples[i][k]);
+                sum_cos += cos(drift_angle_samples[i][k]);
+            }
             double lower, upper;
+            double ref = atan2(sum_sin, sum_cos);
             ezcdm_circular_percentile_interval(drift_angle_samples[i], valid_samples,
-                                               true_drift_angle_weights[i], &lower, &upper);
+                                               ref, &lower, &upper);
             if (ezcdm_angle_in_interval(true_drift_angle_weights[i], lower, upper)) {
                 drift_angle_coverage[i]++;
             }
