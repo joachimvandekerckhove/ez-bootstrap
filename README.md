@@ -9,8 +9,8 @@ This repository contains a C implementation of the computationally efficient boo
 ## Layout
 
 - **`src/`**: EZ-DDM and EZ-CDM programs. `make` in that directory builds them.
-- **`scripts/`**: one shell script per simulation study, plus `run_all.sh`, `build_sbc_large_n_csv.py`, `run_ezddm_simulations.sh`, and `run_ezcdm_simulations.sh`
-- **`data/`**: saved diffusion trials for the slow studies
+- **`scripts/`**: one shell script per simulation study, plus `run_all.sh`, `run_ezddm_simulations.sh`, and `run_ezcdm_simulations.sh`
+- **`data/`**: saved diffusion trials for the slow simulation studies
 - **`results/tables/`**: cross-model coverage tables
 - **`./run_all.sh`**: runs every study, in order
 
@@ -38,19 +38,19 @@ Or run one study:
 ./scripts/sbc_cdm_large_n.sh
 ```
 
-Each script builds its executable. Draws use the GSL Mersenne Twister and the seed in the table below, including when `GSL_RNG_TYPE` is set. Override `REPS` and `BOOTSTRAP` for a shorter check. Set `DATA_DIR` to a temporary directory so a short run does not replace the saved trials.
+Each script builds its own executable as needed. Draws use the GSL Mersenne Twister and the seed in the table below, including when `GSL_RNG_TYPE` is set. Override `REPS`, `BOOTSTRAP`, `N`, `SEED`, and `DT`. Set `DATA_DIR` to a temporary directory so a short run does not replace the saved trials.
 
-| Study | Defaults |
-| --- | --- |
-| Calibration (`sbc_ez*`) | 10,000 repetitions, `n = 100`, `B = 1000`, seed 1 |
-| Cross-model | 2,000 repetitions, `B = 1000`, seed 1, `dt = 0.0001` |
-| Contamination (`robust_*`) | `n = 200`, contamination 0, 0.05, and 0.10, `dt = 0.001`, seed 1 |
-| Stress (`cdm_stress`) | 2,000 repetitions, `B = 1000`, seed 1, `dt = 0.0005` |
-| Large `n` | `n` in {100, 500, 1000, 2000}, 2,000 repetitions, `B = 1000`, seed 1 |
+| Study                      | Defaults                                                             |
+| -------------------------- | -------------------------------------------------------------------- |
+| Calibration (`sbc_ez*`)    | 10,000 repetitions, `n = 100`, `B = 1000`, seed 1                    |
+| Cross-model                | 2,000 repetitions, `B = 1000`, seed 1, `dt = 0.0001`                 |
+| Contamination (`robust_*`) | `n = 200`, contamination 0, 0.05, and 0.10, `dt = 0.001`, seed 1     |
+| Stress (`cdm_stress`)      | 2,000 repetitions, `B = 1000`, seed 1, `dt = 0.0005`                 |
+| Large `n`                  | `n` in {100, 500, 1000, 2000}, 2,000 repetitions, `B = 1000`, seed 1 |
 
-The six cross-model tables are already in `results/tables/`. The trials that produced them are in `data/ddm3/`, `data/ddm7/`, and `data/cdm/` (`cell_01.bin` through `cell_09.bin`). Stress trials are in `data/stress/`. A later run with the same header loads those files and only repeats the bootstrap. Contamination is fast, so those scripts resimulate every repetition and do not keep a trial archive. Calibration and the large-`n` sweep draw summary statistics directly and have no trial files.
+The six cross-model tables are already in `results/tables/`. The trials that produced them are in `data/ddm3/`, `data/ddm7/`, and `data/cdm/` (`cell_01.bin` through `cell_09.bin`). Stress trials are in `data/stress/`. Subsequent runs with the same header load those files and only repeat the bootstrap. Contamination is fast, so those scripts resimulate every repetition and do not keep a trial archive. Calibration and the large-`n` sweep draw summary statistics directly and have no trial files.
 
-`./run_simulations.sh` runs the two EZ-DDM calibration scripts.
+`./run_simulations.sh` runs the two EZ-DDM calibration scripts. `./scripts/run_ezcdm_simulations.sh` runs the two EZ-CDM calibration scripts.
 
 ## Dependencies
 
@@ -68,8 +68,3 @@ On macOS:
 ```bash
 brew install gsl
 ```
-
-## Documentation
-
-- Source notes: `src/README.md`
-- Paper sources: `tex/README.md`
