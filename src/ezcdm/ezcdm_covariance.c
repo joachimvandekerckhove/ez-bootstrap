@@ -163,7 +163,8 @@ static int ezcdm_bessel_ratio_derivatives(double z, int max_k, double *A1d) {
     A1d[2] = A1d2;
     if (max_k == 2) return 0;
 
-    double A2d2 = 0.5 * (A1d1 + A3d1) - 2.0 * A1d1 * A2 - A1 * A2d1;
+    /* (A1*A2)' = A1'*A2 + A1*A2'. */
+    double A2d2 = 0.5 * (A1d1 + A3d1) - A1d1 * A2 - A1 * A2d1;
     A1d[3] = 0.5 * A2d2 - 2.0 * A1d1 * A1d1 - 2.0 * A1 * A1d2;
     return 0;
 }
