@@ -286,7 +286,8 @@ CDMSummaryStats sample_cdm_observations(CDMSummaryStats moments, int sample_size
 
     double mca_var = 1.0 / (sample_size * kappa_est * A1);
     double vca_mean = 1.0 - A1;
-    double vca_var = (1.0 - A1 * A1) / sample_size;
+    /* Delta-method variance of circular variance: (1 - R^2 - R/kappa) / n. */
+    double vca_var = (1.0 - A1 * A1 - A1 / kappa_est) / sample_size;
     double mrt_var = moments.vrt / sample_size;
     double vrt_var = (2.0 * moments.vrt * moments.vrt) / sample_size;
 
@@ -328,7 +329,8 @@ CDMSummaryStats sample_cdm_bootstrap_stats(CDMSummaryStats observed, const gsl_r
 
     double mca_var = 1.0 / (observed.n * kappa_est * A1);
     double vca_mean = 1.0 - A1;
-    double vca_var = (1.0 - A1 * A1) / observed.n;
+    /* Delta-method variance of circular variance: (1 - R^2 - R/kappa) / n. */
+    double vca_var = (1.0 - A1 * A1 - A1 / kappa_est) / observed.n;
     double mrt_var = observed.vrt / observed.n;
     double vrt_var = (2.0 * observed.vrt * observed.vrt) / observed.n;
     if (mca_var <= 0.0 || vca_var <= 0.0 || mrt_var <= 0.0 || vrt_var <= 0.0) {

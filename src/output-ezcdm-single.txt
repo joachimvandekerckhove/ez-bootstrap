@@ -15,21 +15,16 @@ Simulation Results
 ========================================
 
 Coverage:
-  Drift angle:      93.6% (± 0.2% MCSE)  (should be ≈ 95%)
-  Drift magnitude:  94.1% (± 0.2% MCSE)  (should be ≈ 95%)
+  Drift angle:      94.8% (± 0.2% MCSE)  (should be ≈ 95%)
+  Drift magnitude:  94.7% (± 0.2% MCSE)  (should be ≈ 95%)
   Boundary radius:  94.7% (± 0.2% MCSE)  (should be ≈ 95%)
-  NDT:              94.2% (± 0.2% MCSE)  (should be ≈ 95%)
-  Total:            81.7% (± 0.4% MCSE)  (should be ≈ 81%)
-
-Bootstrap draw audit:
-  Attempted: 10003816, Accepted: 10000000, Rejected: 3816 (0.04% invalid)
-  vca_invalid: 3816, vrt_nonpositive: 0, inverse_degenerate: 3816
-  drift_mag_nonpositive: 3816, boundary_nonpositive: 3816, ndt_negative: 0
+  NDT:              94.5% (± 0.2% MCSE)  (should be ≈ 95%)
+  Total:            82.2% (± 0.4% MCSE)  (should be ≈ 81%)
 
 Iteration timing statistics:
-  Mean:  0.52 ms
-  Std:   0.08 ms
-  Min:   0.47 ms
-  Max:   1.24 ms
-  Total: 7993.99 ms (includes overhead)
+  Mean:  0.50 ms
+  Std:   0.07 ms
+  Min:   0.45 ms
+  Max:   1.09 ms
+  Total: 7792.56 ms (includes overhead)
 
