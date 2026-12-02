@@ -325,8 +325,9 @@ TSWLatexianTemp*
 # Uncomment the next line to have this generated file ignored.
 #*Notes.bib
 
-# Large-n logs (the script rewrites these)
+# Large-n logs and the coverage table the script rewrites
 results/logs/
+results/tables/sbc_cdm_design_matrix_large_n.csv
 
 # C build products (rebuild with make)
 *.o
