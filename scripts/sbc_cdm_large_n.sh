@@ -14,4 +14,4 @@ for N in 100 500 1000 2000; do
     ./ezcdm/ezcdm_design_matrix --simulation "$REPS" "$N" "$BOOTSTRAP" --seed "$SEED" \
         | tee "$LOG_DIR/sbc_dm_n${N}.txt"
 done
-python3 "$ROOT/src/scripts/build_sbc_large_n_csv.py" --tmpdir "$LOG_DIR" --output "$OUT"
+python3 "$ROOT/scripts/build_sbc_large_n_csv.py" --tmpdir "$LOG_DIR" --output "$OUT"

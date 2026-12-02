@@ -9,7 +9,7 @@ This repository contains a C implementation of the computationally efficient boo
 ## Layout
 
 - **`src/`**: EZ-DDM and EZ-CDM programs. `make` in that directory builds them.
-- **`scripts/`**: one shell script per simulation study
+- **`scripts/`**: one shell script per simulation study, plus `run_all.sh`, `build_sbc_large_n_csv.py`, `run_ezddm_simulations.sh`, and `run_ezcdm_simulations.sh`
 - **`data/`**: saved diffusion trials for the slow studies
 - **`results/tables/`**: cross-model coverage tables
 - **`./run_all.sh`**: runs every study, in order

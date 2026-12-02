@@ -8,7 +8,7 @@ N_REPETITIONS=10000
 SAMPLE_SIZE=100
 N_BOOTSTRAP=1000
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../src/ezcdm"
 
 echo "=========================================="
 echo "EZ-CDM Simulation Study"

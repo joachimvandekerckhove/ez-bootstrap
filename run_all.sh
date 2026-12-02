@@ -1,2 +1,2 @@
 #!/bin/bash
-exec "$(cd "$(dirname "$0")" && pwd)/src/run_all.sh" "$@"
+exec "$(cd "$(dirname "$0")" && pwd)/scripts/run_all.sh" "$@"
