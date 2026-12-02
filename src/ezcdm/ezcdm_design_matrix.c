@@ -44,6 +44,9 @@ static double example_drift_mag_weights[] = {0.5, 0.7, 0.9};
 static double example_boundary_radius_weights[] = {0.8, 1.0, 1.2};
 static double example_ndt_weights[] = {0.15, 0.2, 0.25};
 
+/* Discarded bootstrap draws across the simulation. */
+static unsigned long cdm_dm_retry_rejections;
+
 /* EZ-CDM bootstrap for design matrix */
 CDMBetaWeights** ezcdm_design_matrix_bootstrap(CDMSummaryStats *observations, int n_conditions,
                                               CDMDesignMatrix *dm, int n_bootstrap, const gsl_rng *r) {
@@ -59,6 +62,7 @@ CDMBetaWeights** ezcdm_design_matrix_bootstrap(CDMSummaryStats *observations, in
     /* Bootstrap loop */
     int b = 0;
     int total_attempts = 0;
+    int draw_attempts = 0;
     int max_total_attempts = n_bootstrap * 20;
     
     while (b < n_bootstrap && total_attempts < max_total_attempts) {
@@ -100,7 +104,8 @@ CDMBetaWeights** ezcdm_design_matrix_bootstrap(CDMSummaryStats *observations, in
             
             free(boot_obs);
         }
-        
+        draw_attempts += retry;
+
         if (!valid) {
             free(boot_params);
             continue;
@@ -120,7 +125,8 @@ CDMBetaWeights** ezcdm_design_matrix_bootstrap(CDMSummaryStats *observations, in
         
         b++;  /* Only increment if we got a valid sample */
     }
-    
+    cdm_dm_retry_rejections += (unsigned long)(draw_attempts - b);
+
     /* Fill remaining slots with NULL if we didn't get enough valid samples */
     while (b < n_bootstrap) {
         bw_list[b] = NULL;
@@ -301,6 +307,7 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
     printf("Bootstrap repetitions: %d\n", n_bootstrap);
     printf("Simulation repetitions: %d\n", n_repetitions);
     printf("Random seed: %lu\n\n", seed);
+    cdm_dm_retry_rejections = 0;
     
     /* Track timing */
     double *iteration_times = malloc(n_repetitions * sizeof(double));
@@ -540,6 +547,7 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
         if (iteration_times[i] > max_time) max_time = iteration_times[i];
     }
     
+    printf("\nBootstrap retry rejections: %lu\n", cdm_dm_retry_rejections);
     printf("\nIteration timing statistics:\n");
     printf("  Mean:  %.2f ms\n", mean_time * 1000.0);
     printf("  Std:   %.2f ms\n", sd_time * 1000.0);
