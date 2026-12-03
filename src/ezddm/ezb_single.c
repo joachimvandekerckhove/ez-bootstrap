@@ -153,16 +153,16 @@ void simulation(int n_repetitions, int sample_size, int n_bootstrap, unsigned lo
     printf("========================================\n\n");
     
     printf("Coverage:\n");
-    printf("  Boundary: %.1f%% (± %.1f%% MCSE)  (should be ≈ 95%%)\n",
+    printf("  Boundary: %.1f%% (± %.2f%% MCSE)  (should be ≈ 95%%)\n",
            100.0 * boundary_coverage / n_repetitions,
            ezb_coverage_mc_se(boundary_coverage, n_repetitions));
-    printf("  Drift:    %.1f%% (± %.1f%% MCSE)  (should be ≈ 95%%)\n",
+    printf("  Drift:    %.1f%% (± %.2f%% MCSE)  (should be ≈ 95%%)\n",
            100.0 * drift_coverage / n_repetitions,
            ezb_coverage_mc_se(drift_coverage, n_repetitions));
-    printf("  NDT:      %.1f%% (± %.1f%% MCSE)  (should be ≈ 95%%)\n",
+    printf("  NDT:      %.1f%% (± %.2f%% MCSE)  (should be ≈ 95%%)\n",
            100.0 * ndt_coverage / n_repetitions,
            ezb_coverage_mc_se(ndt_coverage, n_repetitions));
-    printf("  Total:    %.1f%% (± %.1f%% MCSE)  (should be ≈ 86%%)\n",
+    printf("  Total:    %.1f%% (± %.2f%% MCSE)  (should be ≈ 86%%)\n",
            100.0 * total_coverage / n_repetitions,
            ezb_coverage_mc_se(total_coverage, n_repetitions));
     

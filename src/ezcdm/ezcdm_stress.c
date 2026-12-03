@@ -253,10 +253,13 @@ int main(int argc, char *argv[]) {
             int circ, linear, mag, rad, ndt, joint;
             cover_mode(&cells[c], trials, n_reps, n_bootstrap, seed, mode,
                        &circ, &linear, &mag, &rad, &ndt, &joint);
-            printf("  %-12s circ %.1f%%  linear %.1f%%  mag %.1f%%  radius %.1f%%  ndt %.1f%%\n",
+            printf("  %-12s circ %.1f%% (± %.2f%% MCSE)  linear %.1f%% (± %.2f%% MCSE)  mag %.1f%% (± %.2f%% MCSE)  radius %.1f%% (± %.2f%% MCSE)  ndt %.1f%% (± %.2f%% MCSE)\n",
                    m == 0 ? "independent" : "covariance",
-                   100.0 * circ / n_reps, 100.0 * linear / n_reps,
-                   100.0 * mag / n_reps, 100.0 * rad / n_reps, 100.0 * ndt / n_reps);
+                   100.0 * circ / n_reps, ezcdm_coverage_mc_se(circ, n_reps),
+                   100.0 * linear / n_reps, ezcdm_coverage_mc_se(linear, n_reps),
+                   100.0 * mag / n_reps, ezcdm_coverage_mc_se(mag, n_reps),
+                   100.0 * rad / n_reps, ezcdm_coverage_mc_se(rad, n_reps),
+                   100.0 * ndt / n_reps, ezcdm_coverage_mc_se(ndt, n_reps));
         }
         free(trials);
     }

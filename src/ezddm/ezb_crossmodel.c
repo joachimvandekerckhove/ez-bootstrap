@@ -370,10 +370,10 @@ int main(int argc, char *argv[]) {
                                             n_reps, seed, &config);
         coverage_for_cell(&cells[c], trials, n_reps, n_bootstrap, seed, c + 1, mode,
                           &boundary_cov[c], &drift_cov[c], &ndt_cov[c]);
-        printf("  boundary %.1f%%  drift %.1f%%  ndt %.1f%%\n",
-               100.0 * boundary_cov[c] / n_reps,
-               100.0 * drift_cov[c] / n_reps,
-               100.0 * ndt_cov[c] / n_reps);
+        printf("  boundary %.1f%% (± %.2f%% MCSE)  drift %.1f%% (± %.2f%% MCSE)  ndt %.1f%% (± %.2f%% MCSE)\n",
+               100.0 * boundary_cov[c] / n_reps, ezb_coverage_mc_se(boundary_cov[c], n_reps),
+               100.0 * drift_cov[c] / n_reps, ezb_coverage_mc_se(drift_cov[c], n_reps),
+               100.0 * ndt_cov[c] / n_reps, ezb_coverage_mc_se(ndt_cov[c], n_reps));
         free(trials);
     }
 

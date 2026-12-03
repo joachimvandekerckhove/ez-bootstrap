@@ -252,9 +252,11 @@ int main(int argc, char *argv[]) {
         CDMTrial *trials = load_or_simulate(data_dir, c + 1, &cells[c], n_reps, seed, &config);
         coverage_for_cell(&cells[c], trials, n_reps, n_bootstrap, seed, c + 1, mode,
                           &angle_cov[c], &mag_cov[c], &radius_cov[c], &ndt_cov[c], &total_cov[c]);
-        printf("  angle %.1f%%  mag %.1f%%  radius %.1f%%  ndt %.1f%%\n",
-               100.0 * angle_cov[c] / n_reps, 100.0 * mag_cov[c] / n_reps,
-               100.0 * radius_cov[c] / n_reps, 100.0 * ndt_cov[c] / n_reps);
+        printf("  angle %.1f%% (± %.2f%% MCSE)  mag %.1f%% (± %.2f%% MCSE)  radius %.1f%% (± %.2f%% MCSE)  ndt %.1f%% (± %.2f%% MCSE)\n",
+               100.0 * angle_cov[c] / n_reps, ezcdm_coverage_mc_se(angle_cov[c], n_reps),
+               100.0 * mag_cov[c] / n_reps, ezcdm_coverage_mc_se(mag_cov[c], n_reps),
+               100.0 * radius_cov[c] / n_reps, ezcdm_coverage_mc_se(radius_cov[c], n_reps),
+               100.0 * ndt_cov[c] / n_reps, ezcdm_coverage_mc_se(ndt_cov[c], n_reps));
         free(trials);
     }
 

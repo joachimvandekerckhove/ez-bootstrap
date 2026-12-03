@@ -242,10 +242,12 @@ static void print_row(double pct, const char *method, const CoverageCounts *c, i
     double b_sd = sqrt(c->boundary_sumsq / n_reps - b_mean * b_mean);
     double d_sd = sqrt(c->drift_sumsq / n_reps - d_mean * d_mean);
     double n_sd = sqrt(c->ndt_sumsq / n_reps - n_mean * n_mean);
-    printf("%-6.0f %-10s %6.1f%% %6.1f%% %6.1f%% %6.1f%%  %6.3f+/-%.3f %6.3f+/-%.3f %6.3f+/-%.3f\n",
+    printf("%-6.0f %-10s %6.1f%% (± %.2f%% MCSE) %6.1f%% (± %.2f%% MCSE) %6.1f%% (± %.2f%% MCSE) %6.1f%% (± %.2f%% MCSE)  %6.3f+/-%.3f %6.3f+/-%.3f %6.3f+/-%.3f\n",
            pct, method,
-           100.0 * c->boundary / n_reps, 100.0 * c->drift / n_reps,
-           100.0 * c->ndt / n_reps, 100.0 * c->joint / n_reps,
+           100.0 * c->boundary / n_reps, ezb_coverage_mc_se(c->boundary, n_reps),
+           100.0 * c->drift / n_reps, ezb_coverage_mc_se(c->drift, n_reps),
+           100.0 * c->ndt / n_reps, ezb_coverage_mc_se(c->ndt, n_reps),
+           100.0 * c->joint / n_reps, ezb_coverage_mc_se(c->joint, n_reps),
            b_mean, b_sd, d_mean, d_sd, n_mean, n_sd);
 }
 

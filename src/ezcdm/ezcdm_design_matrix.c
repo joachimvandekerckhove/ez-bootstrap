@@ -514,25 +514,25 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
     printf("Coverage (should be ≈ 95%%):\n");
     printf("Drift angle weights:\n");
     for (int i = 0; i < n_drift_angle_weights; i++) {
-        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+        printf("  Weight %d: %.1f%% (± %.2f%% MCSE)\n", i + 1,
                100.0 * drift_angle_coverage[i] / n_repetitions,
                ezcdm_coverage_mc_se(drift_angle_coverage[i], n_repetitions));
     }
     printf("Drift magnitude weights:\n");
     for (int i = 0; i < n_drift_mag_weights; i++) {
-        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+        printf("  Weight %d: %.1f%% (± %.2f%% MCSE)\n", i + 1,
                100.0 * drift_mag_coverage[i] / n_repetitions,
                ezcdm_coverage_mc_se(drift_mag_coverage[i], n_repetitions));
     }
     printf("Boundary radius weights:\n");
     for (int i = 0; i < n_boundary_radius_weights; i++) {
-        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+        printf("  Weight %d: %.1f%% (± %.2f%% MCSE)\n", i + 1,
                100.0 * boundary_radius_coverage[i] / n_repetitions,
                ezcdm_coverage_mc_se(boundary_radius_coverage[i], n_repetitions));
     }
     printf("NDT weights:\n");
     for (int i = 0; i < n_ndt_weights; i++) {
-        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+        printf("  Weight %d: %.1f%% (± %.2f%% MCSE)\n", i + 1,
                100.0 * ndt_coverage[i] / n_repetitions,
                ezcdm_coverage_mc_se(ndt_coverage[i], n_repetitions));
     }

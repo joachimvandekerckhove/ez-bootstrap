@@ -384,19 +384,19 @@ void simulation_design_matrix(int n_repetitions, int sample_size, int n_bootstra
     printf("Coverage (should be ≈ 95%%):\n");
     printf("Boundary weights:\n");
     for (int i = 0; i < n_boundary_weights; i++) {
-        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+        printf("  Weight %d: %.1f%% (± %.2f%% MCSE)\n", i + 1,
                100.0 * boundary_coverage[i] / n_repetitions,
                ezb_coverage_mc_se(boundary_coverage[i], n_repetitions));
     }
     printf("Drift weights:\n");
     for (int i = 0; i < n_drift_weights; i++) {
-        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+        printf("  Weight %d: %.1f%% (± %.2f%% MCSE)\n", i + 1,
                100.0 * drift_coverage[i] / n_repetitions,
                ezb_coverage_mc_se(drift_coverage[i], n_repetitions));
     }
     printf("NDT weights:\n");
     for (int i = 0; i < n_ndt_weights; i++) {
-        printf("  Weight %d: %.1f%% (± %.1f%% MCSE)\n", i + 1,
+        printf("  Weight %d: %.1f%% (± %.2f%% MCSE)\n", i + 1,
                100.0 * ndt_coverage[i] / n_repetitions,
                ezb_coverage_mc_se(ndt_coverage[i], n_repetitions));
     }

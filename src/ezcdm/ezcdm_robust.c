@@ -265,11 +265,13 @@ static void run_level(double p_contam, int n_reps, int n_bootstrap, int n_trials
 }
 
 static void print_row(double pct, const char *method, const CoverageCounts *c, int n_reps) {
-    printf("%-6.0f %-10s %6.1f%% %6.1f%% %6.1f%% %6.1f%% %6.1f%%\n",
+    printf("%-6.0f %-10s %6.1f%% (± %.2f%% MCSE) %6.1f%% (± %.2f%% MCSE) %6.1f%% (± %.2f%% MCSE) %6.1f%% (± %.2f%% MCSE) %6.1f%% (± %.2f%% MCSE)\n",
            pct, method,
-           100.0 * c->angle / n_reps, 100.0 * c->mag / n_reps,
-           100.0 * c->radius / n_reps, 100.0 * c->ndt / n_reps,
-           100.0 * c->joint / n_reps);
+           100.0 * c->angle / n_reps, ezcdm_coverage_mc_se(c->angle, n_reps),
+           100.0 * c->mag / n_reps, ezcdm_coverage_mc_se(c->mag, n_reps),
+           100.0 * c->radius / n_reps, ezcdm_coverage_mc_se(c->radius, n_reps),
+           100.0 * c->ndt / n_reps, ezcdm_coverage_mc_se(c->ndt, n_reps),
+           100.0 * c->joint / n_reps, ezcdm_coverage_mc_se(c->joint, n_reps));
 }
 
 int main(int argc, char *argv[]) {
